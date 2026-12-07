@@ -38,7 +38,7 @@ deleted after the in-cluster Application is removed.
 
 ## TLS issuer expectation
 
-Immich, Paperless, Homarr, OpenCloud, Gatus, Grafana, Prometheus,
+Immich, Paperless, Homarr, OpenCloud, Jellyfin, Gatus, Grafana, Prometheus,
 Alertmanager, and Argo CD request certificates from a ClusterIssuer named
 `homelab-selfsigned`. The cert-manager wrapper ships that issuer. It is a
 self-signed issuer, so clients still need to trust the generated certificates
@@ -62,13 +62,14 @@ flowchart TB
   cnpg[(CNPG clusters)] --> lp
   paperless[Paperless media] --> dyn
   opencloud[OpenCloud data] --> dyn
+  jellyfin[Jellyfin media] --> dyn
   immichLib[Immich library] --> immichShare
 ```
 
 | Storage | How it is provided | Typical use |
 | --- | --- | --- |
-| `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Homarr, Paperless Valkey |
-| `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data |
+| `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Homarr, Paperless Valkey, Jellyfin config/cache |
+| `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data, Jellyfin media |
 | Static Immich PV | NFS to `/volume1/IMMICH`, reclaim Retain | Large photo library (9Ti claim) |
 
 Deleting a `local-path` claim deletes the data on the node. Deleting an NFS
@@ -90,7 +91,9 @@ with no class stays Pending. K3s local-storage is disabled in
 
 NFSv3 mount options on the Immich PV and nfsvers=4.2 on `nas-nfs` are different
 on purpose. Do not assume one style works for every workload. OpenCloud in
-particular expects NFSv4.2 style behavior for posixfs.
+particular expects NFSv4.2 style behavior for posixfs. Jellyfin keeps config
+and cache on `local-path`, and its media library on a separate 1Ti `nas-nfs`
+claim. The media mount is read-only; populate it over NFS or from another pod.
 
 ## Quick failure checklist
 

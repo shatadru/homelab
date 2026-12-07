@@ -49,7 +49,7 @@ Argo CD uses an app of apps split:
 - **Infrastructure** under `apps/infra` (Cilium, MetalLB, Traefik, cert-manager,
   CNPG, monitoring, Gatus, storage drivers, Tailscale operator, Argo CD, and
   Gateway API CRDs from the upstream Gateway API repository)
-- **Workloads** under `apps/workloads` (Immich, Paperless-ngx, Homarr, OpenCloud)
+- **Workloads** under `apps/workloads` (Immich, Paperless-ngx, Homarr, OpenCloud, Jellyfin)
 
 ## Stack
 

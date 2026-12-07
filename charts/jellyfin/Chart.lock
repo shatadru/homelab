@@ -1,0 +1,6 @@
+dependencies:
+- name: jellyfin
+  repository: https://jellyfin.github.io/jellyfin-helm
+  version: 3.7.0
+digest: sha256:c5fd5be1e94f65655c4b2e2fcb278e5bf972d1828c0d27f16bf83b86a9c7a931
+generated: "2026-12-07T18:44:54.360990156Z"

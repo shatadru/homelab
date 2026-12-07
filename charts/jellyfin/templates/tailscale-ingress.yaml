@@ -1,0 +1,30 @@
+# Second Ingress exposing Jellyfin on the tailnet. The upstream chart renders
+# only a single Ingress, so the tailnet entry is defined here instead of under
+# `jellyfin.ingress`.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: jellyfin-tailscale
+  namespace: jellyfin
+  annotations:
+    # Keep the L7 proxy in kernel mode so large media responses are not capped
+    # by the operator's default userspace netstack.
+    tailscale.com/experimental-forward-cluster-traffic-via-ingress: "true"
+spec:
+  ingressClassName: tailscale
+  rules:
+    - host: jellyfin
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: jellyfin
+                port:
+                  number: 8096
+  # The operator provisions the MagicDNS name and its TLS cert; `hosts` only
+  # needs the short name.
+  tls:
+    - hosts:
+        - jellyfin

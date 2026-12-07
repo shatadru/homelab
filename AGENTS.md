@@ -12,7 +12,7 @@ homelab/
 ├── ansible/       # Future host bootstrap (NOT complete yet / unused)
 ├── apps/          # Argo CD Application manifests  (app-of-apps split between infra and workloads)
 │   ├── infra/     #   Shared platform: cilium, traefik, metallb, cert-manager, cnpg, monitoring...
-│   └── workloads/ #   User services: immich, paperless-ngx, homarr, opencloud, labforge
+│   └── workloads/ #   User services: immich, paperless-ngx, homarr, opencloud, jellyfin, labforge
 ├── bootstrap/     # One-time K3s + Argo CD install (argocd/, k3s/)
 ├── charts/        # Helm "wrapper" charts — what Argo actually deploys for most apps
 ├── clusters/      # Root app-of-apps entry points (production/{infra,workloads}.yaml)
@@ -64,6 +64,7 @@ served by the router's AdGuard Home, not by an in-cluster workload.
 | paperless-ngx | `charts/paperless-ngx` | `paperless-ngx` | Documents. CNPG + nas-nfs |
 | homarr | `charts/homarr` | `homarr` | Dashboard. sqlite on local-path |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
+| jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, nas-nfs media |
 | labforge | `charts/labforge` | `labforge` | KVM lab control plane. Pocket ID + oauth2-proxy, ntfy |
 
 ## Critical gotchas (read before changing or debugging)

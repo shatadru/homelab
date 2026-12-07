@@ -1,0 +1,93 @@
+# Values for the official Jellyfin Helm chart. Because this is a wrapper chart,
+# every upstream setting is nested under `jellyfin`.
+jellyfin:
+  fullnameOverride: jellyfin
+
+  # Jellyfin is stateful and the config/cache volumes are ReadWriteOnce.
+  replicaCount: 1
+  deploymentStrategy:
+    type: Recreate
+
+  persistence:
+    config:
+      enabled: true
+      type: pvc
+      storageClass: local-path
+      accessMode: ReadWriteOnce
+      size: 20Gi
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    cache:
+      enabled: true
+      type: pvc
+      storageClass: local-path
+      accessMode: ReadWriteOnce
+      size: 20Gi
+    media:
+      # Standalone Jellyfin media volume. This uses the existing nas-nfs
+      # StorageClass, so it provisions under /volume1/k8s on the NAS without
+      # requiring a new NAS export. The size is a quota; adjust it to the NAS
+      # headroom.
+      #
+      # Populate it over NFS or from a helper pod. When the *arr stack is
+      # added, replace this with one shared media PVC so downloads and the
+      # library share a filesystem and can use hardlinks.
+      enabled: true
+      type: pvc
+      storageClass: nas-nfs
+      accessMode: ReadWriteOnce
+      size: 1Ti
+      readOnly: true
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
+
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "4"
+      memory: 8Gi
+
+  # The official image runs as root by default. Keep the device groups so a
+  # later non-root change still has access to /dev/dri. The media mount is
+  # read-only and config/cache are on local-path, so NFS ownership is not
+  # involved.
+  podSecurityContext:
+    supplementalGroups:
+      - 39 # video
+      - 105 # render
+
+  # Pass the AMD iGPU through for VAAPI. The Radeon 610M is best treated as a
+  # direct-play/light-transcode device; test a 1080p HEVC transcode before
+  # relying on it.
+  volumes:
+    - name: dri
+      hostPath:
+        path: /dev/dri
+        type: Directory
+  volumeMounts:
+    - name: dri
+      mountPath: /dev/dri
+
+  jellyfin:
+    env:
+      # The media volume is NFS, so inotify will not see changes made by other
+      # pods or the NAS. Poll instead of relying on filesystem events.
+      - name: DOTNET_USE_POLLING_FILE_WATCHER
+        value: "1"
+
+  ingress:
+    enabled: true
+    className: traefik
+    annotations:
+      cert-manager.io/cluster-issuer: homelab-selfsigned
+    hosts:
+      - host: jellyfin.home.shatadru.in
+        paths:
+          - path: /
+            pathType: Prefix
+    tls:
+      - secretName: jellyfin-tls
+        hosts:
+          - jellyfin.home.shatadru.in
