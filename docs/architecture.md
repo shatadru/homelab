@@ -38,7 +38,7 @@ graph TD
 | --- | --- | --- |
 | Bootstrap | Get a kubeconfig and a working Argo CD | K3s install, `bootstrap/argocd` |
 | Infrastructure | Shared platform services | Cilium, MetalLB, Traefik, cert-manager, CNPG, monitoring |
-| Workloads | Things you use day to day | Immich, Paperless-ngx, Homarr, OpenCloud |
+| Workloads | Things you use day to day | Immich, Paperless-ngx, Homarr, OpenCloud, Jellyfin |
 | Access | How you reach services | Traefik on LAN, Tailscale on the tailnet |
 
 ## Networking snapshot
@@ -69,7 +69,8 @@ Two patterns show up again and again:
 
 Workloads choose one or both. Immich keeps Postgres on local-path and the photo
 library on a static NFS volume. Paperless keeps media on `nas-nfs` and Valkey
-on local-path. Paperless also accepts `paperless.shatadru.in`, described in
+on local-path. Jellyfin keeps config/cache on local-path and media on
+`nas-nfs`. Paperless also accepts `paperless.shatadru.in`, described in
 its values as a Cloudflare Tunnel host. That tunnel is not defined in this
 repository.
 

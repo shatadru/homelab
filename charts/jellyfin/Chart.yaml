@@ -1,0 +1,11 @@
+apiVersion: v2
+name: jellyfin-wrapper
+description: GitOps wrapper for the upstream Jellyfin Helm chart
+type: application
+version: 0.1.0
+
+# renovate: datasource=helm depName=jellyfin registryUrl=https://jellyfin.github.io/jellyfin-helm
+dependencies:
+  - name: jellyfin
+    repository: https://jellyfin.github.io/jellyfin-helm
+    version: 3.7.0
