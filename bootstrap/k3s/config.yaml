@@ -29,3 +29,8 @@ disable:
 # The separate enp4s0 interface is reserved for NAS/NFS traffic.
 node-ip: "192.168.8.163"
 advertise-address: "192.168.8.163"
+
+# Fedora/RHEL use systemd-resolved. Pods cannot reach the 127.0.0.53 stub, so
+# CoreDNS (`forward . /etc/resolv.conf`) would have no valid upstream after a
+# reboot. Point kubelet at the file containing the real upstream resolver.
+resolv-conf: /run/systemd/resolve/resolv.conf
