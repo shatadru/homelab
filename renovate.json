@@ -5,7 +5,8 @@
     "helmv3",
     "helm-values",
     "dockerfile",
-    "github-actions"
+    "github-actions",
+    "kubernetes"
   ],
   "dependencyDashboard": false,
   "automerge": false,

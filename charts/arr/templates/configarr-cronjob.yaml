@@ -19,6 +19,11 @@ spec:
             - name: configarr
               image: ghcr.io/raydak-labs/configarr:1.41.1
               imagePullPolicy: IfNotPresent
+              env:
+                # Fail loudly on config mistakes (unknown templates, unknown
+                # keys) instead of warning and silently skipping them.
+                - name: CONFIGARR_ENFORCE_CONFIG_VALIDATION
+                  value: "true"
               envFrom:
                 - secretRef:
                     name: arr-api-keys

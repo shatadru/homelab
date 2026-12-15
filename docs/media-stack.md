@@ -55,6 +55,12 @@ through each UI:
 The apps mount `/volume1/media` at `/data`. Jellyfin mounts
 `/volume1/media/media` at `/media` read-only.
 
+App config (databases, API keys, indexers) lives on `local-path` PVCs
+declared by the wrapper chart (`charts/arr/templates/config-pvcs.yaml`)
+with Argo CD `Prune=false,Delete=false`, like Jellyfin's config volume.
+Deleting the arr Application therefore does not delete the config data;
+remove the `arr-*-config` PVCs manually when retiring the stack.
+
 ## First sync
 
 After `arr` is Synced and the pods are Ready, run the bootstrap script once:

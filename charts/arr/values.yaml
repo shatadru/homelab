@@ -39,15 +39,27 @@ kube-arr:
         cpu: "1"
         memory: 1Gi
 
+  # Config volumes are declared by the wrapper (templates/config-pvcs.yaml)
+  # with Argo CD Prune=false,Delete=false so deleting the Application cannot
+  # wipe app databases and API keys from the node. Size and storage class
+  # still come from appDefaults.config above.
   sonarr:
     enabled: true
+    config:
+      existingClaim: arr-sonarr-config
   radarr:
     enabled: true
+    config:
+      existingClaim: arr-radarr-config
   bazarr:
     enabled: true
+    config:
+      existingClaim: arr-bazarr-config
   prowlarr:
     enabled: true
     mountMedia: false
+    config:
+      existingClaim: arr-prowlarr-config
   lidarr:
     enabled: false
   jackett:
