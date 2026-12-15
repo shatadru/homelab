@@ -62,14 +62,16 @@ flowchart TB
   cnpg[(CNPG clusters)] --> lp
   paperless[Paperless media] --> dyn
   opencloud[OpenCloud data] --> dyn
-  jellyfin[Jellyfin media] --> dyn
+  shared["/volume1/media static NFS"]
+  jellyfin[Jellyfin media] --> shared
   immichLib[Immich library] --> immichShare
 ```
 
 | Storage | How it is provided | Typical use |
 | --- | --- | --- |
 | `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Homarr, Paperless Valkey, Jellyfin config/cache |
-| `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data, Jellyfin media |
+| `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data |
+| Static media export | NFS to `/volume1/media`, no Kubernetes PV | Jellyfin media; the Arr stack and qBittorrent VM will share this |
 | Static Immich PV | NFS to `/volume1/IMMICH`, reclaim Retain | Large photo library (9Ti claim) |
 
 Deleting a `local-path` claim deletes the data on the node. Deleting an NFS
@@ -91,9 +93,10 @@ with no class stays Pending. K3s local-storage is disabled in
 
 NFSv3 mount options on the Immich PV and nfsvers=4.2 on `nas-nfs` are different
 on purpose. Do not assume one style works for every workload. OpenCloud in
-particular expects NFSv4.2 style behavior for posixfs. Jellyfin keeps config
-and cache on `local-path`, and its media library on a separate 1Ti `nas-nfs`
-claim. The media mount is read-only; populate it over NFS or from another pod.
+particular expects NFSv4.2 style behavior for posixfs. Jellyfin mounts the
+shared `/volume1/media/media` export directly read-only. The qBittorrent VM and
+the future Arr stack mount `/volume1/media` read-write; downloads and the
+library must stay on one filesystem so imports can hardlink.
 
 ## Quick failure checklist
 
