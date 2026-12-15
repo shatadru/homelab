@@ -51,7 +51,8 @@ data:
           folder: default
           movie:
             rename: true
-            standard: default
+            # TRaSH radarr-naming.json `file` keys have no `default`.
+            standard: standard
         download_clients:
           data:
             - name: qBittorrent

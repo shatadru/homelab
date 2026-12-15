@@ -4,8 +4,8 @@
 #
 # The Servarr apps generate their own API keys on first start. This script
 # reads those keys from the running pods, creates the Kubernetes Secret that
-# Configarr consumes, and creates the qBittorrent categories used by Sonarr
-# and Radarr.
+# Configarr consumes, and sets qBittorrent's save paths, torrent management
+# mode, and the categories used by Sonarr and Radarr.
 #
 # Run this after the Arr Argo application is Synced and the pods are Ready:
 #
@@ -56,19 +56,39 @@ kubectl create secret generic arr-qbit-credentials -n "$NAMESPACE" \
   --from-literal=QBIT_PASSWORD="$QBIT_PASSWORD" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# Create the qBittorrent categories so imports land in the right directories.
+# Configure qBittorrent so downloads land on the shared export.
 cookie="$(mktemp)"
 trap 'rm -f "$cookie"' EXIT
+# qBittorrent 5.x answers bad credentials with 401, so -f stops here.
 curl -fsS -c "$cookie" \
   --data-urlencode "username=${QBIT_USERNAME}" \
   --data-urlencode "password=${QBIT_PASSWORD}" \
   "${QBIT_URL}/api/v2/auth/login" >/dev/null
 
+# Sonarr and Radarr add torrents with only a category. In qBittorrent's
+# default Manual torrent management mode the category save path is ignored
+# and files go to the default save path (~/Downloads on the VM), which the
+# arr pods cannot see. Automatic mode makes the category paths apply.
+curl -fsS -b "$cookie" \
+  --data-urlencode 'json={"save_path":"/data/torrents","temp_path_enabled":true,"temp_path":"/data/torrents/incomplete","auto_tmm_enabled":true}' \
+  "${QBIT_URL}/api/v2/app/setPreferences" >/dev/null
+
+# Create the categories, or fix their save path if they already exist.
 for category in tv movies; do
-  curl -fsS -b "$cookie" \
-    --data-urlencode "category=${category}" \
-    --data-urlencode "savePath=/data/torrents/${category}" \
-    "${QBIT_URL}/api/v2/torrents/createCategory" >/dev/null || true
+  args=(--data-urlencode "category=${category}" --data-urlencode "savePath=/data/torrents/${category}")
+  code="$(curl -sS -o /dev/null -w '%{http_code}' -b "$cookie" "${args[@]}" \
+    "${QBIT_URL}/api/v2/torrents/createCategory")"
+  case "$code" in
+    200) ;;
+    409)
+      curl -fsS -b "$cookie" "${args[@]}" \
+        "${QBIT_URL}/api/v2/torrents/editCategory" >/dev/null
+      ;;
+    *)
+      echo "error: qBittorrent createCategory ${category} returned HTTP ${code}" >&2
+      exit 1
+      ;;
+  esac
 done
 
 kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/null

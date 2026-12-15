@@ -98,18 +98,29 @@ kubectl logs -n media job/configarr-manual -f
   manage Bazarr.
 - **Seerr:** optional; add it after the core stack if you want a request UI.
 
-qBittorrent categories are created by the bootstrap script. If you change the
-qBittorrent Web UI password, update `arr-qbit-credentials` and rerun Configarr.
+qBittorrent save paths and categories are set by the bootstrap script. If you
+change the qBittorrent Web UI password, update `arr-qbit-credentials` and
+rerun Configarr.
 
 ## qBittorrent VM
 
-The VM mounts the same export at `/data`. The expected qBittorrent settings are:
+The VM mounts the same export at `/data`. The bootstrap script sets these
+qBittorrent settings through its Web API:
 
-- save path `/data/torrents`
+- default save path `/data/torrents`, incomplete downloads in
+  `/data/torrents/incomplete`
+- default torrent management mode **Automatic**. Sonarr and Radarr send only a
+  category; in Manual mode qBittorrent ignores the category path and
+  downloads to its default path, which the arr pods cannot see.
 - category `tv` → `/data/torrents/tv`
 - category `movies` → `/data/torrents/movies`
+
+Other expectations:
+
 - Web UI on `http://100.120.81.20:8080`, LAN/Tailscale only
 - no port forwarding
+- runs as `cloud-user` (uid 1000, same as the arr apps' `PUID`) from
+  `qbittorrent-nox.service`, which waits for the `/data` mount
 
 The service and fstab sample are in `vm/qbittorrent/`. Configarr connects to
 qBittorrent at `100.120.81.20:8080`.
