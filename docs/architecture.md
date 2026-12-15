@@ -38,7 +38,7 @@ graph TD
 | --- | --- | --- |
 | Bootstrap | Get a kubeconfig and a working Argo CD | K3s install, `bootstrap/argocd` |
 | Infrastructure | Shared platform services | Cilium, MetalLB, Traefik, cert-manager, CNPG, monitoring |
-| Workloads | Things you use day to day | Immich, Paperless-ngx, Homarr, OpenCloud, Jellyfin |
+| Workloads | Things you use day to day | Immich, Paperless-ngx, Homarr, OpenCloud, Jellyfin, Arr |
 | Access | How you reach services | Traefik on LAN, Tailscale on the tailnet |
 
 ## Networking snapshot

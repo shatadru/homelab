@@ -1,0 +1,3 @@
+# /etc/fstab entry for the qBittorrent VM.
+# Mount the same shared export that the Arr stack uses.
+192.168.100.2:/volume1/media /data nfs4 _netdev,nofail,vers=4.2,rsize=524288,wsize=524288,hard 0 0

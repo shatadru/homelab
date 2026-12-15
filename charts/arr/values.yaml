@@ -1,0 +1,54 @@
+# Values for simplyzee/kube-arr. Because this is a wrapper chart, every
+# upstream setting is nested under `kube-arr`.
+kube-arr:
+  global:
+    timezone: UTC
+    puid: 1000
+    pgid: 1000
+    umask: "002"
+    # NFS is RWX, so the apps do not need to stay on one node.
+    colocate: false
+
+  media:
+    mountPath: /data
+    nfs:
+      server: 192.168.100.2
+      path: /volume1/media
+
+  # Jellyfin already runs as its own workload.
+  mediaServer: none
+
+  ingress:
+    enabled: true
+    className: traefik
+    domain: home.shatadru.in
+    annotations:
+      cert-manager.io/cluster-issuer: homelab-selfsigned
+    tls:
+      enabled: true
+
+  appDefaults:
+    config:
+      size: 2Gi
+      storageClass: local-path
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+
+  sonarr:
+    enabled: true
+  radarr:
+    enabled: true
+  bazarr:
+    enabled: true
+  prowlarr:
+    enabled: true
+    mountMedia: false
+  lidarr:
+    enabled: false
+  jackett:
+    enabled: false

@@ -1,0 +1,6 @@
+dependencies:
+- name: kube-arr
+  repository: https://charts.simplyzee.dev
+  version: 0.3.0
+digest: sha256:b8f72d0ef5218b416629ab47c3db5e6a3693969a3319a07c69755d55a30d32be
+generated: "2026-12-15T03:01:19.443766705Z"
