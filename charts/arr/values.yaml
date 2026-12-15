@@ -11,9 +11,9 @@ kube-arr:
 
   media:
     mountPath: /data
-    nfs:
-      server: 192.168.100.2
-      path: /volume1/media
+    # Static NFS PV/PVC from templates/media-pv.yaml (192.168.100.2:/volume1/media
+    # with nosharecache). See that file for why the inline nfs: source fails.
+    existingClaim: arr-media
 
   # Jellyfin already runs as its own workload.
   mediaServer: none
