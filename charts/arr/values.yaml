@@ -79,3 +79,19 @@ kube-arr:
     enabled: false
   jackett:
     enabled: false
+
+# Seerr, the request UI (templates/seerr.yaml). Not part of kube-arr.
+# First-run setup: scripts/seerr-bootstrap.sh.
+seerr:
+  enabled: true
+  hostname: seerr.home.shatadru.in
+  image:
+    repository: ghcr.io/seerr-team/seerr
+    tag: v3.5.2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
