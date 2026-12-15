@@ -19,6 +19,7 @@ app still happens in that app.
 | [GitOps layout](gitops.md) | You want to add or change an app the right way |
 | [Bootstrap](bootstrap.md) | You are rebuilding the bare cluster from scratch |
 | [Applications](applications.md) | You care about what runs today and where it lives |
+| [Media automation](media-stack.md) | Arr stack, Configarr, shared media, and the qBittorrent VM |
 | [Secrets and storage](secrets-and-storage.md) | An app is stuck Pending or CrashLooping on secrets or disks |
 | [Testing and CI](testing.md) | You want local checks or how GitHub Actions validates changes |
 

@@ -1,0 +1,11 @@
+apiVersion: v2
+name: arr-wrapper
+description: GitOps wrapper for the media automation stack
+type: application
+version: 0.1.0
+
+# renovate: datasource=helm depName=kube-arr registryUrl=https://charts.simplyzee.dev
+dependencies:
+  - name: kube-arr
+    repository: https://charts.simplyzee.dev
+    version: 0.3.0

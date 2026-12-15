@@ -1,0 +1,29 @@
+# App config volumes, owned by the wrapper instead of the upstream chart.
+# Upstream marks its PVCs only with `helm.sh/resource-policy: keep`, which
+# Argo CD does not honor: deleting or pruning the arr Application would
+# delete these local-path claims and the data on the node with them. The
+# sync-options annotation below matches the Jellyfin config PVC, so the
+# claims (and the databases/API keys/indexers in them) survive; remove
+# them manually when the stack is retired for good.
+{{- $cfg := (index $.Values "kube-arr").appDefaults.config }}
+{{- range $app := list "sonarr" "radarr" "bazarr" "prowlarr" }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-{{ $app }}-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: {{ $app }}
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $cfg.size }}
+  storageClassName: {{ $cfg.storageClass | quote }}
+---
+{{- end }}

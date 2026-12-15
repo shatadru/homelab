@@ -28,6 +28,7 @@ Two groups: infrastructure (shared platform) and workloads (services you use).
 | homarr | `charts/homarr` | `homarr` | Dashboard. sqlite on local-path |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
 | jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
+| arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Configarr. External qBittorrent VM |
 | labforge | `charts/labforge` | `labforge` | KVM lab control plane. Pocket ID + oauth2-proxy login, ntfy chat |
 
 ## How traffic reaches apps
@@ -54,6 +55,9 @@ there, all to Traefik (`192.168.8.11`):
 `companion.home.shatadru.in`, and `jellyfin.home.shatadru.in`. The router's
 own UI is at `http://192.168.8.1`; add an `adguard.home.shatadru.in` rewrite
 on the router itself only if that hostname is still wanted.
+`prowlarr.home.shatadru.in`, `sonarr.home.shatadru.in`,
+`radarr.home.shatadru.in`, and `bazarr.home.shatadru.in` are the media
+automation UIs.
 `id.home.shatadru.in` is the Pocket ID LAN alias from `charts/labforge`.
 Tailscale Ingress short names are `immich`, `paperless`, `jellyfin`,
 `labforge`, and `pocket-id`. Paperless also allows `paperless.tail8fbf37.ts.net` and
@@ -67,7 +71,8 @@ A few wrappers ship more than values:
 
 - Immich: CNPG `Cluster`, library PV and PVC templates
 - Paperless: CNPG `Cluster`, Tailscale Ingress template
-- Jellyfin: official chart; `nas-nfs` media PVC and Tailscale Ingress template
+- Jellyfin: official chart; shared `/volume1/media` mount and Tailscale Ingress template
+- Arr: wrapper over `simplyzee/kube-arr` with Configarr and a shared NFS media mount
 - LabForge: thin wrapper over the released OCI chart (`ghcr.io/shatadru/charts/labforge`); login and chat are subcharts of that chart
 - MetalLB: `IPAddressPool` and `L2Advertisement`
 - NFS CSI: `StorageClass` named `nas-nfs`

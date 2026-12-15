@@ -1,0 +1,66 @@
+# Values for simplyzee/kube-arr. Because this is a wrapper chart, every
+# upstream setting is nested under `kube-arr`.
+kube-arr:
+  global:
+    timezone: UTC
+    puid: 1000
+    pgid: 1000
+    umask: "002"
+    # NFS is RWX, so the apps do not need to stay on one node.
+    colocate: false
+
+  media:
+    mountPath: /data
+    nfs:
+      server: 192.168.100.2
+      path: /volume1/media
+
+  # Jellyfin already runs as its own workload.
+  mediaServer: none
+
+  ingress:
+    enabled: true
+    className: traefik
+    domain: home.shatadru.in
+    annotations:
+      cert-manager.io/cluster-issuer: homelab-selfsigned
+    tls:
+      enabled: true
+
+  appDefaults:
+    config:
+      size: 2Gi
+      storageClass: local-path
+    resources:
+      requests:
+        cpu: 100m
+        memory: 256Mi
+      limits:
+        cpu: "1"
+        memory: 1Gi
+
+  # Config volumes are declared by the wrapper (templates/config-pvcs.yaml)
+  # with Argo CD Prune=false,Delete=false so deleting the Application cannot
+  # wipe app databases and API keys from the node. Size and storage class
+  # still come from appDefaults.config above.
+  sonarr:
+    enabled: true
+    config:
+      existingClaim: arr-sonarr-config
+  radarr:
+    enabled: true
+    config:
+      existingClaim: arr-radarr-config
+  bazarr:
+    enabled: true
+    config:
+      existingClaim: arr-bazarr-config
+  prowlarr:
+    enabled: true
+    mountMedia: false
+    config:
+      existingClaim: arr-prowlarr-config
+  lidarr:
+    enabled: false
+  jackett:
+    enabled: false
