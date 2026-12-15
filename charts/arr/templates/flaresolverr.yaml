@@ -1,0 +1,105 @@
+# FlareSolverr solves Cloudflare challenges for Prowlarr indexers that sit
+# behind one. Prowlarr reaches it at http://flaresolverr:8191/ (see the
+# indexer_proxies block in configarr-configmap.yaml).
+#
+# A proxy only applies to an indexer when their tags intersect, so an indexer
+# needs the same tag (`flaresolverr`) before this is used for it.
+{{- if .Values.flaresolverr.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: flaresolverr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: flaresolverr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: flaresolverr
+      app.kubernetes.io/instance: arr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: flaresolverr
+        app.kubernetes.io/instance: arr
+        app.kubernetes.io/part-of: arr
+    spec:
+      # The image already runs as uid 1000 and starts Chrome with
+      # --no-sandbox --disable-dev-shm-usage, so no extra capabilities are
+      # needed.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: flaresolverr
+          image: "{{ .Values.flaresolverr.image.repository }}:{{ .Values.flaresolverr.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: TZ
+              value: UTC
+          ports:
+            - name: http
+              containerPort: 8191
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.flaresolverr.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            # Chrome is memory-hungry for shared memory; the image falls back
+            # to /tmp, but a small tmpfs avoids a class of Chrome crashes.
+            - name: dshm
+              mountPath: /dev/shm
+      volumes:
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 512Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: flaresolverr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: flaresolverr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: flaresolverr
+    app.kubernetes.io/instance: arr
+  ports:
+    - name: http
+      port: 8191
+      targetPort: http
+{{- end }}

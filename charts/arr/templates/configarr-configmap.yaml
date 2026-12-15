@@ -86,6 +86,17 @@ data:
               enable_automatic_search: true
               enable_interactive_search: true
               minimum_seeders: 1
+        indexer_proxies:
+          data:
+            - name: FlareSolverr
+              type: FlareSolverr
+              fields:
+                host: http://flaresolverr:8191/
+                requestTimeout: 60
+              # A proxy only applies to an indexer when their tags intersect,
+              # so add this tag to the indexers that need Cloudflare bypass.
+              tags:
+                - flaresolverr
         applications:
           data:
             - name: Sonarr

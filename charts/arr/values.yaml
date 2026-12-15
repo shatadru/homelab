@@ -1,3 +1,18 @@
+# FlareSolverr, Prowlarr's Cloudflare helper (templates/flaresolverr.yaml).
+# It only helps indexers that carry the same `flaresolverr` tag.
+flaresolverr:
+  enabled: true
+  image:
+    repository: ghcr.io/flaresolverr/flaresolverr
+    tag: v3.5.2
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
+
 # Values for simplyzee/kube-arr. Because this is a wrapper chart, every
 # upstream setting is nested under `kube-arr`.
 kube-arr:
