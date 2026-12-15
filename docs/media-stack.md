@@ -52,7 +52,10 @@ through each UI:
     └── tv
 ```
 
-The apps mount `/volume1/media` at `/data`. Jellyfin mounts
+The apps mount `/volume1/media` at `/data` through the static PV `arr-media-pv`
+(`charts/arr/templates/media-pv.yaml`). It sets `nosharecache` so it does not
+collide with Jellyfin's mount of the same filesystem; see
+[Secrets and storage](secrets-and-storage.md). Jellyfin mounts
 `/volume1/media/media` at `/media` read-only.
 
 App config (databases, API keys, indexers) lives on `local-path` PVCs

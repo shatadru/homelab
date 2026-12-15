@@ -76,7 +76,7 @@ flowchart TB
 | --- | --- | --- |
 | `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Homarr, Paperless Valkey, Jellyfin config/cache, Arr config |
 | `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data |
-| Static media export | NFS to `/volume1/media`, no Kubernetes PV | Jellyfin media; Arr stack and qBittorrent VM share it |
+| Static media export | NFS to `/volume1/media`: inline volume for Jellyfin, static PV `arr-media-pv` (nosharecache) for Arr | Jellyfin media; Arr stack and qBittorrent VM share it |
 | Static Immich PV | NFS to `/volume1/IMMICH`, reclaim Retain | Large photo library (9Ti claim) |
 
 Deleting a `local-path` claim deletes the data on the node. Deleting an NFS
@@ -102,6 +102,14 @@ particular expects NFSv4.2 style behavior for posixfs. Jellyfin mounts the
 shared `/volume1/media/media` export directly read-only. The qBittorrent VM and
 the Arr stack mount `/volume1/media` read-write; downloads and the library must
 stay on one filesystem so imports can hardlink.
+
+The Arr PV sets `nosharecache`. Without it, the node's NFS client tries to
+reuse the superblock from Jellyfin's mount of the same filesystem, and SELinux
+(enforcing on the node) rejects it: pods stick in `ContainerCreating` with
+`mount.nfs: ... busy or already mounted or sharecache fail`, and `dmesg` shows
+`SELinux: mount invalid. Same superblock, different security settings`. Any new
+workload that mounts another path of an NFS share already mounted on the node
+needs the same option.
 
 ## Quick failure checklist
 
