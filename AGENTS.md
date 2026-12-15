@@ -64,7 +64,7 @@ served by the router's AdGuard Home, not by an in-cluster workload.
 | paperless-ngx | `charts/paperless-ngx` | `paperless-ngx` | Documents. CNPG + nas-nfs |
 | homarr | `charts/homarr` | `homarr` | Dashboard. sqlite on local-path |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
-| jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, nas-nfs media |
+| jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
 | labforge | `charts/labforge` | `labforge` | KVM lab control plane. Pocket ID + oauth2-proxy, ntfy |
 
 ## Critical gotchas (read before changing or debugging)

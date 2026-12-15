@@ -24,22 +24,14 @@ jellyfin:
       accessMode: ReadWriteOnce
       size: 20Gi
     media:
-      # Standalone Jellyfin media volume. This uses the existing nas-nfs
-      # StorageClass, so it provisions under /volume1/k8s on the NAS without
-      # requiring a new NAS export. The size is a quota; adjust it to the NAS
-      # headroom.
-      #
-      # Populate it over NFS or from a helper pod. When the *arr stack is
-      # added, replace this with one shared media PVC so downloads and the
-      # library share a filesystem and can use hardlinks.
+      # Shared media export used by the *arr stack and the qBittorrent VM.
+      # Mount the media/ subdirectory at /media so the Jellyfin library paths
+      # stay /media/movies and /media/tv.
       enabled: true
-      type: pvc
-      storageClass: nas-nfs
-      accessMode: ReadWriteOnce
-      size: 1Ti
+      type: nfs
+      nfsServer: 192.168.100.2
+      nfsPath: /volume1/media/media
       readOnly: true
-      annotations:
-        argocd.argoproj.io/sync-options: Prune=false,Delete=false
 
   resources:
     requests:
