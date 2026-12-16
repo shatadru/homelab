@@ -1,0 +1,157 @@
+# Seerr: request and discovery UI on top of Sonarr, Radarr and Jellyfin.
+# It is not part of kube-arr, so the wrapper owns it. First-run setup (owner
+# account from a Jellyfin admin login, Jellyfin libraries, Sonarr/Radarr) is
+# done by scripts/seerr-bootstrap.sh.
+{{- if .Values.seerr.enabled }}
+{{- $cfg := (index .Values "kube-arr").appDefaults.config }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-seerr-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: seerr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+  annotations:
+    # Same protection as the other app config volumes: the SQLite database
+    # and settings.json survive deleting or pruning the Application.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $cfg.size }}
+  storageClassName: {{ $cfg.storageClass | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arr-seerr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: seerr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  replicas: 1
+  # SQLite on a ReadWriteOnce volume; never run two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: seerr
+      app.kubernetes.io/instance: arr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: seerr
+        app.kubernetes.io/instance: arr
+        app.kubernetes.io/part-of: arr
+    spec:
+      automountServiceAccountToken: false
+      # The image runs as node (uid 1000) and keeps its state in /app/config.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seerr
+          image: "{{ .Values.seerr.image.repository }}:{{ .Values.seerr.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: {{ (index .Values "kube-arr").global.timezone | quote }}
+            - name: LOG_LEVEL
+              value: info
+            - name: PORT
+              value: "5055"
+          ports:
+            - name: http
+              containerPort: 5055
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /api/v1/status
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.seerr.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /app/config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: arr-seerr-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arr-seerr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: seerr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: seerr
+    app.kubernetes.io/instance: arr
+  ports:
+    - name: http
+      port: 5055
+      targetPort: http
+---
+# LAN only, like the other arr UIs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: arr-seerr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: seerr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+  annotations:
+    cert-manager.io/cluster-issuer: homelab-selfsigned
+spec:
+  ingressClassName: traefik
+  tls:
+    - hosts:
+        - {{ .Values.seerr.hostname | quote }}
+      secretName: arr-seerr-tls
+  rules:
+    - host: {{ .Values.seerr.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: arr-seerr
+                port:
+                  name: http
+{{- end }}

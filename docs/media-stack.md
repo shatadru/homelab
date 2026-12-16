@@ -102,7 +102,7 @@ kubectl logs -n media job/configarr-manual -f
   `animetosho`). `opensubtitlescom`, the best general provider, needs a free
   account; run the bootstrap with `BAZARR_OSCOM_USERNAME` and
   `BAZARR_OSCOM_PASSWORD` set to add it.
-- **Seerr:** optional; add it after the core stack if you want a request UI.
+- **Seerr:** run `scripts/seerr-bootstrap.sh` once; see [Seerr](#seerr).
 
 ## Bazarr
 
@@ -222,12 +222,47 @@ The chart creates:
 - `sonarr.home.shatadru.in`
 - `radarr.home.shatadru.in`
 - `bazarr.home.shatadru.in`
+- `seerr.home.shatadru.in`
 
 LAN only. Do not expose them publicly.
 
 ## Optional additions
 
-- **Seerr** for requests
 - **Recyclarr** is unnecessary while Configarr manages the same TRaSH profiles
 - additional quality profiles for 4K/anime
 - Tailscale ingress for remote access
+
+## Seerr
+
+Seerr is the request UI: browse movies and shows, click Request, and Seerr
+adds them to Radarr or Sonarr. Users sign in with their Jellyfin accounts. It
+runs from `charts/arr/templates/seerr.yaml` (config on a protected
+`local-path` PVC) at `seerr.home.shatadru.in`, LAN only.
+
+It connects to the existing Jellyfin (`jellyfin.jellyfin.svc.cluster.local`);
+it does not run its own. Its first-run setup needs a Jellyfin **admin**
+account, because Seerr creates its owner account from that login. Run once,
+after `scripts/arr-bootstrap.sh`:
+
+```bash
+printf '%s\n%s\n' 'jellyfin-admin-user' 'jellyfin-admin-password' > ~/.jellyfin-admin
+chmod 600 ~/.jellyfin-admin
+./scripts/seerr-bootstrap.sh
+rm ~/.jellyfin-admin   # optional; only needed for re-runs
+```
+
+The script:
+
+- replaces a Jellyfin library of the mixed type pointing at `/media` with
+  typed libraries **Movies** (`/media/movies`) and **Shows** (`/media/tv`);
+  mixed libraries do not group episodes into series properly
+- creates the Seerr owner from the Jellyfin admin, points Jellyfin links at
+  `https://jellyfin.home.shatadru.in`, and enables the Jellyfin libraries
+- adds Sonarr (`WEB-1080p`, `/data/media/tv`) and Radarr (`HD Bluray + WEB`,
+  `/data/media/movies`) as the default servers, then finishes the wizard
+
+It is safe to re-run: existing libraries and servers are updated, not
+duplicated. Secrets are never passed as command-line arguments; the script
+reaches Jellyfin and Seerr through `kubectl port-forward`. Other Jellyfin users
+can sign in to Seerr and request with the default permissions; adjust them
+under Settings → Users.

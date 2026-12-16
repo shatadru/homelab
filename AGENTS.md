@@ -65,7 +65,7 @@ served by the router's AdGuard Home, not by an in-cluster workload.
 | homarr | `charts/homarr` | `homarr` | Dashboard. sqlite on local-path |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
 | jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
-| arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Configarr. External qBittorrent VM |
+| arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Seerr, Configarr. External qBittorrent VM |
 | labforge | `charts/labforge` | `labforge` | KVM lab control plane. Pocket ID + oauth2-proxy, ntfy |
 
 ## Critical gotchas (read before changing or debugging)
