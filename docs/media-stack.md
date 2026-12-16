@@ -230,6 +230,7 @@ The script:
   `/data/media/movies`) as the default servers, then finishes the wizard
 
 It is safe to re-run: existing libraries and servers are updated, not
-duplicated. Secrets never go on a command line; the script reaches Jellyfin and
-Seerr through `kubectl port-forward`. Other Jellyfin users can sign in to Seerr
-and request with the default permissions; adjust them under Settings → Users.
+duplicated. Secrets are never passed as command-line arguments; the script
+reaches Jellyfin and Seerr through `kubectl port-forward`. Other Jellyfin users
+can sign in to Seerr and request with the default permissions; adjust them
+under Settings → Users.

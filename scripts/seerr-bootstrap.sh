@@ -189,7 +189,7 @@ done
 
 # Add or update one Sonarr/Radarr server. $1 sonarr|radarr.
 configure_dvr() {
-  local kind="$1" host port key profile root external name test body id
+  local kind="$1" host port key_var profile root external name test body id
   if [[ "$kind" == sonarr ]]; then
     host="$SONARR_HOST" port=8989 key_var=SONARR_API_KEY profile="$SONARR_PROFILE" root="$SONARR_ROOT" external="$SONARR_EXTERNAL_URL" name=Sonarr
   else
