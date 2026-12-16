@@ -128,6 +128,36 @@ Other expectations:
 The service and fstab sample are in `vm/qbittorrent/`. Configarr connects to
 qBittorrent at `100.120.81.20:8080`.
 
+## FlareSolverr
+
+Some indexers sit behind a Cloudflare challenge that Prowlarr cannot pass on
+its own. `charts/arr` runs FlareSolverr in the `media` namespace, and the
+Configarr config registers it in Prowlarr as an indexer proxy pointing at
+`http://flaresolverr:8191/`.
+
+A proxy only applies to an indexer when their tags intersect, so an indexer
+must carry the `flaresolverr` tag before FlareSolverr is used for it. In the
+Configarr config:
+
+```yaml
+prowlarr:
+  main:
+    indexers:
+      data:
+        - name: <indexer name>
+          definition: <indexer name>
+          enable: true
+          sync_profile: Standard
+          tags:
+            - flaresolverr
+```
+
+The same tag can be set on an existing indexer in the Prowlarr UI. Indexers
+without the tag are contacted directly and never touch FlareSolverr.
+
+Disable the deployment with `flaresolverr.enabled: false` in
+`charts/arr/values.yaml`.
+
 ## Ingress
 
 The chart creates:

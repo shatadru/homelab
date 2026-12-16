@@ -72,7 +72,7 @@ A few wrappers ship more than values:
 - Immich: CNPG `Cluster`, library PV and PVC templates
 - Paperless: CNPG `Cluster`, Tailscale Ingress template
 - Jellyfin: official chart; shared `/volume1/media` mount and Tailscale Ingress template
-- Arr: wrapper over `simplyzee/kube-arr` with Configarr and a shared NFS media mount
+- Arr: wrapper over `simplyzee/kube-arr` with Configarr, FlareSolverr, and a shared NFS media mount
 - LabForge: thin wrapper over the released OCI chart (`ghcr.io/shatadru/charts/labforge`); login and chat are subcharts of that chart
 - MetalLB: `IPAddressPool` and `L2Advertisement`
 - NFS CSI: `StorageClass` named `nas-nfs`
