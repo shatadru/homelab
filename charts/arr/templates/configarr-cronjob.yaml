@@ -15,6 +15,45 @@ spec:
       template:
         spec:
           restartPolicy: Never
+          initContainers:
+            # Deep-merge the optional, out-of-band ConfigMap `configarr-local`
+            # over the config from Git. It holds settings that must not be
+            # committed (for example which Prowlarr indexers are used). Maps
+            # merge key by key; a list in the overlay replaces the same list
+            # from Git. Without the ConfigMap the result equals the Git config.
+            # See docs/media-stack.md.
+            - name: merge-config
+              image: mikefarah/yq:4.55.1
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  files=/base/config.yml
+                  for f in /local/*.yml /local/*.yaml; do
+                    [ -e "$f" ] && files="$files $f"
+                  done
+                  yq eval-all '. as $item ireduce ({}; . * $item)' $files > /work/config.yml
+                  echo "configarr config merged from: $files"
+              securityContext:
+                runAsNonRoot: true
+                runAsUser: 1000
+                runAsGroup: 1000
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: config-base
+                  mountPath: /base
+                  readOnly: true
+                - name: config-local
+                  mountPath: /local
+                  readOnly: true
+                - name: config
+                  mountPath: /work
           containers:
             - name: configarr
               image: ghcr.io/raydak-labs/configarr:1.41.1
@@ -36,8 +75,15 @@ spec:
                 - name: cache
                   mountPath: /app/repos
           volumes:
-            - name: config
+            - name: config-base
               configMap:
                 name: configarr-config
+            - name: config-local
+              configMap:
+                name: configarr-local
+                # Not in Git; created with kubectl. The job runs without it.
+                optional: true
+            - name: config
+              emptyDir: {}
             - name: cache
               emptyDir: {}
