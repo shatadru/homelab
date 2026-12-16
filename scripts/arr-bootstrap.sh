@@ -4,8 +4,9 @@
 #
 # The Servarr apps generate their own API keys on first start. This script
 # reads those keys from the running pods, creates the Kubernetes Secret that
-# Configarr consumes, and sets qBittorrent's save paths, torrent management
-# mode, and the categories used by Sonarr and Radarr.
+# Configarr consumes, sets qBittorrent's save paths, torrent management mode,
+# and categories, and connects Bazarr to Sonarr and Radarr with a language
+# profile and free subtitle providers.
 #
 # Run this after the Arr Argo application is Synced and the pods are Ready:
 #
@@ -93,6 +94,109 @@ done
 
 kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/null
 kubectl create job -n "$NAMESPACE" --from=cronjob/configarr configarr-manual
+
+# >>> bazarr-bootstrap >>>
+# Bazarr ships unconfigured: it points at 127.0.0.1 with empty API keys and has
+# no language profile or providers, so it does nothing. Configarr cannot manage
+# it, so drive Bazarr's own settings API (POST /api/system/settings), which
+# takes dash-separated form keys matching its nested config and returns 204.
+#
+# BAZARR_RUNNER exists so the tests can exercise this same code against a
+# throwaway container instead of the cluster pod.
+BAZARR_RUNNER="${BAZARR_RUNNER:-kubectl exec -n ${NAMESPACE} deploy/arr-bazarr --}"
+BAZARR_URL="${BAZARR_URL:-http://localhost:6767}"
+BAZARR_LANGUAGE="${BAZARR_LANGUAGE:-en}"
+BAZARR_PROFILE_NAME="${BAZARR_PROFILE_NAME:-English}"
+# Providers that need no account at all. opensubtitlescom (the best general
+# provider) needs a free account: export BAZARR_OSCOM_USERNAME and
+# BAZARR_OSCOM_PASSWORD to add it.
+BAZARR_PROVIDERS="${BAZARR_PROVIDERS:-embeddedsubtitles subf2m subtitlecat animetosho}"
+
+# shellcheck disable=SC2086
+bazarr() { ${BAZARR_RUNNER} "$@"; }
+
+BAZARR_API_KEY="$(bazarr sh -c 'sed -n "s/^  apikey: //p" /config/config/config.yaml | head -n1' | tr -d '\r"')"
+if [[ -z "$BAZARR_API_KEY" ]]; then
+  echo "error: could not read the Bazarr API key from /config/config/config.yaml" >&2
+  exit 1
+fi
+
+bazarr_get() {
+  bazarr curl -sS -H "X-API-KEY: ${BAZARR_API_KEY}" "${BAZARR_URL}/api/$1"
+}
+
+# One profile with the requested language. profileId 1 is Bazarr's first free
+# id on a fresh install; re-running updates the same profile.
+profile_json="$(printf '[{"profileId":1,"name":"%s","cutoff":null,"items":[{"id":1,"language":"%s","hi":"False","forced":"False","audio_exclude":"False","audio_only_include":"False"}],"mustContain":[],"mustNotContain":[],"originalFormat":null,"tag":null}]' \
+  "$BAZARR_PROFILE_NAME" "$BAZARR_LANGUAGE")"
+
+settings_args=(
+  # Sonarr / Radarr connections, using the keys read from the app pods.
+  --data-urlencode "settings-sonarr-ip=arr-sonarr"
+  --data-urlencode "settings-sonarr-port=8989"
+  --data-urlencode "settings-sonarr-base_url=/"
+  --data-urlencode "settings-sonarr-ssl=false"
+  --data-urlencode "settings-sonarr-apikey=${SONARR_API_KEY}"
+  --data-urlencode "settings-radarr-ip=arr-radarr"
+  --data-urlencode "settings-radarr-port=7878"
+  --data-urlencode "settings-radarr-base_url=/"
+  --data-urlencode "settings-radarr-ssl=false"
+  --data-urlencode "settings-radarr-apikey=${RADARR_API_KEY}"
+  # Turn the integrations on (Bazarr keeps these as general.* toggles).
+  --data-urlencode "settings-general-use_sonarr=true"
+  --data-urlencode "settings-general-use_radarr=true"
+  # Language profile handling is separate from the settings map.
+  --data-urlencode "languages-enabled=${BAZARR_LANGUAGE}"
+  --data-urlencode "languages-profiles=${profile_json}"
+)
+
+for provider in $BAZARR_PROVIDERS; do
+  settings_args+=(--data-urlencode "settings-general-enabled_providers=${provider}")
+done
+
+if [[ -n "${BAZARR_OSCOM_USERNAME:-}" && -n "${BAZARR_OSCOM_PASSWORD:-}" ]]; then
+  settings_args+=(
+    --data-urlencode "settings-opensubtitlescom-username=${BAZARR_OSCOM_USERNAME}"
+    --data-urlencode "settings-opensubtitlescom-password=${BAZARR_OSCOM_PASSWORD}"
+  )
+  BAZARR_PROVIDERS="${BAZARR_PROVIDERS} opensubtitlescom"
+fi
+
+settings_code="$(bazarr curl -sS -o /dev/null -w '%{http_code}' -X POST \
+  -H "X-API-KEY: ${BAZARR_API_KEY}" "${settings_args[@]}" \
+  "${BAZARR_URL}/api/system/settings")"
+if [[ "$settings_code" != "204" ]]; then
+  echo "error: Bazarr settings update returned HTTP ${settings_code}" >&2
+  exit 1
+fi
+
+# Read it back, then wait for Bazarr to report the Sonarr/Radarr versions,
+# which only happens once the connections actually work.
+bazarr_settings="$(bazarr_get system/settings)"
+for key in use_sonarr use_radarr; do
+  if ! printf '%s' "$bazarr_settings" | grep -Eq "\"${key}\": ?true"; then
+    echo "error: Bazarr did not record general.${key}=true" >&2
+    exit 1
+  fi
+done
+
+sonarr_version=""; radarr_version=""
+for _ in $(seq 1 30); do
+  status_json="$(bazarr_get system/status)"
+  sonarr_version="$(printf '%s' "$status_json" | sed -n 's/.*"sonarr_version": *"\([^"]*\)".*/\1/p')"
+  radarr_version="$(printf '%s' "$status_json" | sed -n 's/.*"radarr_version": *"\([^"]*\)".*/\1/p')"
+  [[ -n "$sonarr_version" && -n "$radarr_version" ]] && break
+  sleep 2
+done
+
+echo "Bazarr configured: languages=${BAZARR_LANGUAGE}, providers=${BAZARR_PROVIDERS}"
+if [[ -n "$sonarr_version" && -n "$radarr_version" ]]; then
+  echo "  connected: Sonarr ${sonarr_version}, Radarr ${radarr_version}"
+else
+  echo "  warning: Bazarr has not reported the Sonarr/Radarr versions yet." >&2
+  echo "  Check System > Status in the Bazarr UI." >&2
+fi
+# <<< bazarr-bootstrap <<<
 
 echo "Arr bootstrap complete. Watch Configarr:"
 echo "  kubectl logs -n ${NAMESPACE} job/configarr-manual -f"

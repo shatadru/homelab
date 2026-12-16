@@ -73,12 +73,12 @@ QBIT_USERNAME=admin QBIT_PASSWORD='your-qbittorrent-password' \
   ./scripts/arr-bootstrap.sh
 ```
 
-It reads the generated API keys from the running pods, creates:
+It reads the generated API keys from the running pods, then:
 
-- `arr-api-keys`
-- `arr-qbit-credentials`
-
-and starts a Configarr job.
+- creates `arr-api-keys` and `arr-qbit-credentials`
+- points qBittorrent at `/data/torrents` and creates the `tv`/`movies` categories
+- connects Bazarr to Sonarr and Radarr with a language profile and providers
+- starts a Configarr job
 
 ## Configarr
 
@@ -94,12 +94,36 @@ kubectl logs -n media job/configarr-manual -f
 
 ## Remaining manual steps
 
-- **Indexers:** add Usenet/torrent indexers once in Prowlarr. Configarr already
+- **Indexers:** add torrent indexers once in Prowlarr. Configarr already
   configured Prowlarr’s Sonarr/Radarr applications and enables indexer sync, so
   new indexers propagate automatically.
-- **Bazarr:** connect it to Sonarr/Radarr once in its UI. Configarr does not
-  manage Bazarr.
+- **Subtitle provider accounts:** the bootstrap script enables the providers
+  that need no account (`embeddedsubtitles`, `subf2m`, `subtitlecat`,
+  `animetosho`). `opensubtitlescom`, the best general provider, needs a free
+  account; run the bootstrap with `BAZARR_OSCOM_USERNAME` and
+  `BAZARR_OSCOM_PASSWORD` set to add it.
 - **Seerr:** optional; add it after the core stack if you want a request UI.
+
+## Bazarr
+
+Bazarr starts unconfigured: it points at `127.0.0.1` with empty API keys and
+has no language profile or providers, so it does nothing until it is
+connected. Configarr cannot manage Bazarr, so `scripts/arr-bootstrap.sh` drives
+Bazarr's own settings API (`POST /api/system/settings`) as part of the
+bootstrap. It sets:
+
+- Sonarr at `http://arr-sonarr:8989` and Radarr at `http://arr-radarr:7878`,
+  using the API keys read from the pods
+- `general.use_sonarr` and `general.use_radarr` on
+- an English language profile (change with `BAZARR_PROFILE_NAME`,
+  `BAZARR_LANGUAGE`)
+- the no-account providers listed above
+
+The script then reads the settings back and waits until Bazarr reports the
+Sonarr and Radarr versions, which only happens once the connections really
+work. Re-running it is safe: it updates the same profile and the same provider
+list. Note that it replaces the enabled provider list, so add providers in the
+script rather than only in the UI.
 
 qBittorrent save paths and categories are set by the bootstrap script. If you
 change the qBittorrent Web UI password, update `arr-qbit-credentials` and
