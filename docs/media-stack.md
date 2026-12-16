@@ -160,27 +160,59 @@ Configarr config registers it in Prowlarr as an indexer proxy pointing at
 `http://flaresolverr:8191/`.
 
 A proxy only applies to an indexer when their tags intersect, so an indexer
-must carry the `flaresolverr` tag before FlareSolverr is used for it. In the
-Configarr config:
+must carry the `flaresolverr` tag before FlareSolverr is used for it. Tagging
+every indexer is safe: Prowlarr tries each request directly first and only
+hands it to FlareSolverr when Cloudflare answers with a challenge.
+
+Which indexers are used is kept out of Git. Tag them either in the Prowlarr UI,
+or in the out-of-band `configarr-local` ConfigMap (see
+[Local Configarr overrides](#local-configarr-overrides)), so Configarr keeps
+the tag applied:
 
 ```yaml
 prowlarr:
   main:
     indexers:
       data:
-        - name: <indexer name>
-          definition: <indexer name>
-          enable: true
-          sync_profile: Standard
+        - name: <display name in Prowlarr>
+          definition: <definition name>
           tags:
             - flaresolverr
 ```
 
-The same tag can be set on an existing indexer in the Prowlarr UI. Indexers
-without the tag are contacted directly and never touch FlareSolverr.
+Configarr matches indexers by display name and only changes what the entry
+sets, so priority, sync profile and fields stay as set in the UI.
+
+Sonarr and Radarr need no FlareSolverr settings. The indexers Prowlarr syncs to
+them point back at Prowlarr, so every search goes through Prowlarr and its
+proxy.
+
+FlareSolverr has no Ingress on purpose: it has no UI, only Prowlarr calls it,
+and exposing it would give the LAN an open proxy that drives a browser.
 
 Disable the deployment with `flaresolverr.enabled: false` in
 `charts/arr/values.yaml`.
+
+## Local Configarr overrides
+
+Some Configarr settings should not be committed, such as which Prowlarr
+indexers are in use. The Configarr CronJob deep-merges an optional ConfigMap
+named `configarr-local` over `charts/arr/templates/configarr-configmap.yaml`
+before each run (an init container running `yq`). It is created with
+`kubectl`, like the Secrets, and is not in Git. Without it, Configarr uses the
+Git config unchanged.
+
+Maps merge key by key; a list in the overlay replaces the same list from Git.
+Every `*.yml` / `*.yaml` key in the ConfigMap is merged, in name order.
+
+```bash
+kubectl create configmap configarr-local -n media \
+  --from-file=indexers.yml=./indexers.yml \
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl delete job -n media configarr-manual --ignore-not-found
+kubectl create job -n media --from=cronjob/configarr configarr-manual
+kubectl logs -n media job/configarr-manual -c merge-config
+```
 
 ## Ingress
 
