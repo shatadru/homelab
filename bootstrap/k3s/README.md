@@ -8,6 +8,8 @@ install Cilium, then follow `docs/bootstrap.md`.
 ## Configuration
 
 - `config.yaml` — K3s server configuration
+- `resolv.conf` — upstream DNS for CoreDNS; install as
+  `/etc/rancher/k3s/resolv.conf` (see the `resolv-conf` comment in `config.yaml`)
 - `cilium-values.yaml` — Cilium Helm configuration
 
 ## Current platform

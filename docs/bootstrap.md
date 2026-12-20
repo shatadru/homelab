@@ -67,6 +67,8 @@ in this repository.
 1. Install K3s `v1.36.3+k3s1` with `bootstrap/k3s/config.yaml` as the server
    config. That file turns kube-proxy, Flannel, Traefik, ServiceLB, and
    local-storage off. The kubeconfig mode is `0600`, so it is root-only.
+   Copy `bootstrap/k3s/resolv.conf` to `/etc/rancher/k3s/resolv.conf` first;
+   the config points CoreDNS at it for upstream DNS.
 2. Install Cilium chart `1.20.2` from `https://helm.cilium.io/` as release
    `cilium` in `kube-system`, using `bootstrap/k3s/cilium-values.yaml`.
    Use that release name. A second Helm release installs a second CNI.

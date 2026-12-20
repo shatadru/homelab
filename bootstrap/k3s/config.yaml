@@ -30,7 +30,11 @@ disable:
 node-ip: "192.168.8.163"
 advertise-address: "192.168.8.163"
 
-# Fedora/RHEL use systemd-resolved. Pods cannot reach the 127.0.0.53 stub, so
-# CoreDNS (`forward . /etc/resolv.conf`) would have no valid upstream after a
-# reboot. Point kubelet at the file containing the real upstream resolver.
-resolv-conf: /run/systemd/resolve/resolv.conf
+# Upstream DNS for CoreDNS (`forward . /etc/resolv.conf`) and other
+# dnsPolicy: Default pods. Pods cannot reach systemd-resolved's 127.0.0.53
+# stub, and its generated /run/systemd/resolve/resolv.conf is not reliable
+# either: after the 2026-12-19 reboot it held no nameserver lines, CoreDNS
+# crash-looped with "no valid upstream addresses found", and all in-cluster
+# DNS failed. Use a static file instead. Install bootstrap/k3s/resolv.conf at
+# this path before starting K3s.
+resolv-conf: /etc/rancher/k3s/resolv.conf
