@@ -94,16 +94,32 @@ check_dep_build() {
   fi
 }
 
+# Charts whose values.schema.json uses an external $ref, which Helm 4.3+
+# refuses. Keep in step with `helm.skipSchemaValidation` in the matching
+# apps/*/*.yaml so CI renders the same way Argo CD does.
+SKIP_SCHEMA_VALIDATION=(immich)
+
+schema_args() {
+  local name
+  name="$(basename "$1")"
+  for skip in "${SKIP_SCHEMA_VALIDATION[@]}"; do
+    [[ "$name" == "$skip" ]] && echo "--skip-schema-validation"
+  done
+  return 0
+}
+
 check_lint() {
-  "${HELM_BIN}" lint "$1"
+  # shellcheck disable=SC2046
+  "${HELM_BIN}" lint "$1" $(schema_args "$1")
 }
 
 check_template() {
   # Same rendering path Argo CD uses when generating manifests.
+  # shellcheck disable=SC2046
   "${HELM_BIN}" template "$1" \
     --name-template "$(basename "$1")" \
     --namespace "$NAMESPACE" \
-    --include-crds >/dev/null
+    --include-crds $(schema_args "$1") >/dev/null
 }
 
 # ---------------------------------------------------------------------------

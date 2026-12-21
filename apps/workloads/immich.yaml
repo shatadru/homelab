@@ -13,6 +13,11 @@ spec:
     repoURL: git@github.com:shatadru/homelab.git
     path: charts/immich
     targetRevision: main
+    helm:
+      # The immich chart's values.schema.json references the bjw-s common
+      # schema by URL. Helm 4.3 (bundled with Argo CD 3.6) refuses external
+      # schema $refs, so the chart cannot render with validation on.
+      skipSchemaValidation: true
   destination:
     server: https://kubernetes.default.svc
     namespace: immich

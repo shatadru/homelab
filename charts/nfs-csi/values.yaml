@@ -1,5 +1,8 @@
 csi-driver-nfs:
   controller:
+    # The VolumeSnapshot CRDs are not installed, so the csi-snapshotter
+    # sidecar can only log "could not find the requested resource".
+    enableSnapshotter: false
     resources:
       nfs:
         requests:
