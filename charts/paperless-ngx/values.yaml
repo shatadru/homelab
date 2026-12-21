@@ -124,3 +124,20 @@ paperless-ngx:
       limits:
         cpu: "50m"
         memory: "32Mi"
+
+# Nightly document_exporter run (templates/backup-cronjob.yaml). The upstream
+# chart has no backup feature. Exports go to the `export` subfolder of the
+# paperless-ngx PVC on the NAS.
+backup:
+  enabled: true
+  # 03:15 UTC, after the Immich database dump (00:33).
+  schedule: "15 3 * * *"
+  # Scheduled exports to keep; older paperless-export-*.zip files are removed.
+  keep: 7
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: "1"
+      memory: 1Gi
