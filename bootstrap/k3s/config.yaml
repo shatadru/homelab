@@ -29,6 +29,10 @@ disable:
 # The separate enp4s0 interface is reserved for NAS/NFS traffic.
 node-ip: "192.168.8.163"
 advertise-address: "192.168.8.163"
+# Names on the API server certificate (the host's LAN and secondary address).
+tls-san:
+  - 192.168.8.163
+  - 192.168.0.163
 
 # Upstream DNS for CoreDNS (`forward . /etc/resolv.conf`) and other
 # dnsPolicy: Default pods. Pods cannot reach systemd-resolved's 127.0.0.53
