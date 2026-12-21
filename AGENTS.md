@@ -113,8 +113,9 @@ Conventions enforced by `.yamllint.yml`:
 - Ignores: `.git/`, `charts/*/charts/`, `charts/*/templates/`.
 
 `.gitignore` notes: `charts/*/charts/` (Helm deps rebuilt by `helm dependency
-build`) is ignored, while `Chart.lock` stays in Git so checks verify a digest;
-`nfs-csi` and `paperless-ngx` re-include their `charts/` dir.
+build`) is ignored, while `Chart.lock` stays in Git so checks verify a digest.
+Do not commit packaged subcharts: Argo CD renders a committed `.tgz` as is, so
+it silently pins the old version after Renovate bumps `Chart.yaml`.
 
 ## Good first questions when adding/changing an app
 
