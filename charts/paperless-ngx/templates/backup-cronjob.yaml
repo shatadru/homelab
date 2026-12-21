@@ -10,6 +10,10 @@
 {{- if .Values.backup.enabled }}
 {{- $pl := index .Values "paperless-ngx" }}
 {{- $registry := coalesce (($pl.global).image).registry $pl.image.registry }}
+{{- $keep := int .Values.backup.keep }}
+{{- if lt $keep 1 }}
+{{- fail "backup.keep must be at least 1; 0 would make the job delete every scheduled export" }}
+{{- end }}
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -55,14 +59,45 @@ spec:
                 - -c
                 - |
                   set -euo pipefail
-                  cd /usr/src/paperless/src
+                  shopt -s nullglob
+                  export_dir=/usr/src/paperless/export
+                  keep={{ $keep }}
                   name="paperless-export-$(date -u +%Y%m%dT%H%M%SZ)"
-                  python3 manage.py document_exporter /usr/src/paperless/export \
+                  cd /usr/src/paperless/src
+                  # Never add --delete: together with --zip it wipes every
+                  # other file in the export directory, older backups included.
+                  python3 manage.py document_exporter "$export_dir" \
                     --zip --zip-name "$name" --no-progress-bar
-                  # Keep the newest {{ .Values.backup.keep }} scheduled exports.
-                  ls -1t /usr/src/paperless/export/paperless-export-*.zip \
-                    | tail -n +{{ add .Values.backup.keep 1 }} | xargs -r rm -f --
-                  ls -la /usr/src/paperless/export
+                  # The exporter writes <name>.zip.tmp and renames it only on
+                  # success. Check the result before touching older exports.
+                  python3 - "$export_dir/$name.zip" <<'PY'
+                  import sys, zipfile
+                  with zipfile.ZipFile(sys.argv[1]) as z:
+                      bad = z.testzip()
+                      if bad is not None:
+                          sys.exit(f"corrupt entry in new export: {bad}")
+                      if "manifest.json" not in z.namelist():
+                          sys.exit("new export has no manifest.json")
+                  print("verified", sys.argv[1])
+                  PY
+                  # Retention only ever considers files this job created:
+                  # exact name pattern, regular files, no symlinks. Manual
+                  # exports and anything else in the folder are never touched.
+                  mine=()
+                  for f in "$export_dir"/paperless-export-*.zip; do
+                    [[ "$(basename "$f")" =~ ^paperless-export-[0-9]{8}T[0-9]{6}Z\.zip$ ]] || continue
+                    [[ -f "$f" && ! -L "$f" ]] || continue
+                    mine+=("$f")
+                  done
+                  # The UTC timestamp in the name sorts chronologically.
+                  if (( ${#mine[@]} > keep )); then
+                    mapfile -t old < <(printf '%s\n' "${mine[@]}" | sort | head -n "$(( ${#mine[@]} - keep ))")
+                    for f in "${old[@]}"; do
+                      echo "removing old export $f"
+                      rm -f -- "$f"
+                    done
+                  fi
+                  ls -la "$export_dir"
               envFrom:
                 - secretRef:
                     name: paperless-ngx
