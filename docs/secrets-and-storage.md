@@ -48,18 +48,21 @@ LAN DNS configuration now lives on the router, so there is no in-cluster
 AdGuard Home Secret to create here. The old `adguard-home-config` Secret can be
 deleted after the in-cluster Application is removed.
 
-## TLS issuer expectation
+## TLS certificates
 
-The cert-manager wrapper also ships `letsencrypt-prod` and
-`letsencrypt-staging` (DNS-01 through Cloudflare). The Traefik wrapper requests
-one Let's Encrypt certificate for `home.shatadru.in` and `*.home.shatadru.in`
-and serves it as Traefik's default certificate.
+The cert-manager wrapper ships `letsencrypt-prod` and `letsencrypt-staging`
+(DNS-01 through Cloudflare). The Traefik wrapper requests one Let's Encrypt
+certificate for `home.shatadru.in` and `*.home.shatadru.in` and serves it as
+Traefik's default certificate.
 
-Immich, Paperless, Homarr, OpenCloud, Jellyfin, Arr, Gatus, Grafana,
-Prometheus, Alertmanager, and Argo CD request certificates from a ClusterIssuer
-named `homelab-selfsigned`. The cert-manager wrapper ships that issuer. It is a
-self-signed issuer, so clients still need to trust the generated certificates
-or skip verification.
+Every `*.home.shatadru.in` Ingress uses that wildcard. An Ingress lists its
+host under `tls` with no `secretName`, or has no `tls` at all where the chart
+insists on a secret name (Arr, Paperless); Traefik's `websecure` entry point
+applies TLS to every router either way. Do not add a per-app `secretName` or a
+`cert-manager.io/cluster-issuer` annotation: Traefik prefers a per-host
+certificate over the default one.
+
+The self-signed `homelab-selfsigned` issuer still exists but nothing uses it.
 
 ## Storage map
 
@@ -127,5 +130,5 @@ needs the same option.
 
 1. Secret missing in the app namespace?
 2. PVC stuck because NFS is unreachable from the node?
-3. Certificate pending because cert-manager or `homelab-selfsigned` is unhealthy?
+3. Wildcard certificate `traefik/home-shatadru-in` not Ready (Cloudflare token, `letsencrypt-prod`)?
 4. CNPG cluster waiting on `local-path` while the provisioner is unhealthy?

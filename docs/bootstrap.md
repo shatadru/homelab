@@ -88,8 +88,8 @@ in this repository.
 
 Child sync waves are listed in the GitOps layout. Apply infra first anyway.
 The first infra sync upgrades Argo CD from chart `10.3.2` to `10.9.2`, turns
-on the ingress at `argocd.home.shatadru.in`, and asks `homelab-selfsigned`
-for a certificate.
+on the ingress at `argocd.home.shatadru.in`, served with Traefik's wildcard
+Let's Encrypt certificate.
 
 Applications are not installed by the bootstrap scripts on purpose. That keeps
 the control plane bootstrap small and makes Git the source of truth for apps.

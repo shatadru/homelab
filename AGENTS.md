@@ -71,10 +71,13 @@ served by the router's AdGuard Home, not by an in-cluster workload.
 ## Critical gotchas (read before changing or debugging)
 
 - **Secrets are NOT in Git.** Read `docs/secrets-and-storage.md`. Many apps
-  need out-of-band `Secret` objects (e.g. `immich-db-credentials`) and a
-  ClusterIssuer named `homelab-selfsigned`. A workload stuck `Pending` or
-  `CrashLooping` is often a missing Secret/PVC/cert, not a chart bug. Never
-  put passwords into `values.yaml`.
+  need out-of-band `Secret` objects (e.g. `immich-db-credentials`,
+  `cloudflare-api-token` for the Let's Encrypt wildcard). A workload stuck
+  `Pending` or `CrashLooping` is often a missing Secret/PVC/cert, not a chart
+  bug. Never put passwords into `values.yaml`.
+- **TLS is one wildcard certificate served by Traefik.** Give an Ingress
+  `tls.hosts` without a `secretName` and no cert-manager annotation, or a
+  per-host certificate will win over the wildcard.
 - **`local-path` and `nas-nfs` are NOT the default StorageClass.** A PVC with
   no class stays `Pending`. K3s local-storage is disabled
   (`bootstrap/k3s/config.yaml`).

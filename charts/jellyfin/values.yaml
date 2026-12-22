@@ -72,14 +72,12 @@ jellyfin:
   ingress:
     enabled: true
     className: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
     hosts:
       - host: jellyfin.home.shatadru.in
         paths:
           - path: /
             pathType: Prefix
     tls:
-      - secretName: jellyfin-tls
-        hosts:
+      # No secretName: Traefik serves the wildcard default certificate.
+      - hosts:
           - jellyfin.home.shatadru.in

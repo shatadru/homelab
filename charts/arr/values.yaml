@@ -37,10 +37,11 @@ kube-arr:
     enabled: true
     className: traefik
     domain: home.shatadru.in
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
+    # kube-arr always sets a per-app secretName when tls is on. Leave it off:
+    # Traefik's websecure entry point applies TLS to every router and serves
+    # the wildcard default certificate.
     tls:
-      enabled: true
+      enabled: false
 
   appDefaults:
     config:
