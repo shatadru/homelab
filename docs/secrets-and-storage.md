@@ -20,10 +20,13 @@ repository.
 | `arr-api-keys` | `media` | Configarr | `SONARR_API_KEY`, `RADARR_API_KEY`, `PROWLARR_API_KEY` |
 | `arr-qbit-credentials` | `media` | Configarr | `QBIT_USERNAME`, `QBIT_PASSWORD` |
 | `operator-oauth` | `tailscale` | Tailscale operator | `client_id`, `client_secret` |
+| `cloudflare-api-token` | `cert-manager` | Let's Encrypt DNS-01 | `api-token` |
 
 The two database secrets must be type `kubernetes.io/basic-auth`. Set
 `username` to the role (`immich` or `paperless`). The app charts read the
 `password` key. Homarr's key can be created with `openssl rand -hex 32`.
+The Cloudflare token needs **Zone → DNS → Edit** and **Zone → Zone → Read**,
+limited to the `shatadru.in` zone.
 
 The optional ConfigMap `configarr-local` in `media` is also created out of
 band; it holds Configarr settings that stay out of Git (see
@@ -46,6 +49,11 @@ AdGuard Home Secret to create here. The old `adguard-home-config` Secret can be
 deleted after the in-cluster Application is removed.
 
 ## TLS issuer expectation
+
+The cert-manager wrapper also ships `letsencrypt-prod` and
+`letsencrypt-staging` (DNS-01 through Cloudflare). The Traefik wrapper requests
+one Let's Encrypt certificate for `home.shatadru.in` and `*.home.shatadru.in`
+and serves it as Traefik's default certificate.
 
 Immich, Paperless, Homarr, OpenCloud, Jellyfin, Arr, Gatus, Grafana,
 Prometheus, Alertmanager, and Argo CD request certificates from a ClusterIssuer

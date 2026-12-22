@@ -1,0 +1,26 @@
+# One Let's Encrypt certificate for every *.home.shatadru.in host. Traefik
+# serves it as the default certificate (traefik.tlsStore in values.yaml), so an
+# Ingress only needs tls.hosts and no secretName. A single wildcard also keeps
+# the individual service names out of public Certificate Transparency logs.
+{{- if .Values.wildcardCertificate.enabled }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .Values.wildcardCertificate.name }}
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    # Traefik syncs before cert-manager's CRDs on a fresh cluster.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  secretName: {{ .Values.wildcardCertificate.secretName }}
+  dnsNames:
+    {{- toYaml .Values.wildcardCertificate.dnsNames | nindent 4 }}
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: {{ .Values.wildcardCertificate.issuer }}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+{{- end }}

@@ -1,0 +1,36 @@
+# Let's Encrypt issuers using the DNS-01 challenge through Cloudflare, which
+# hosts shatadru.in. DNS-01 needs no inbound access, so the LAN-only hosts
+# under home.shatadru.in can get publicly trusted certificates.
+#
+# The Cloudflare API token is created out of band (docs/secrets-and-storage.md).
+# Use letsencrypt-staging while testing; its certificates are not trusted but
+# its rate limits are far higher.
+{{- if .Values.letsencrypt.enabled }}
+{{- range $issuer := list
+      (dict "name" "letsencrypt-staging" "server" "https://acme-staging-v02.api.letsencrypt.org/directory")
+      (dict "name" "letsencrypt-prod" "server" "https://acme-v02.api.letsencrypt.org/directory") }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $issuer.name }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  acme:
+    server: {{ $issuer.server }}
+    # No email on purpose: this repository is public, Let's Encrypt no longer
+    # sends expiry mail, and cert-manager renews on its own.
+    privateKeySecretRef:
+      name: {{ $issuer.name }}-account-key
+    solvers:
+      - selector:
+          dnsZones:
+            {{- toYaml $.Values.letsencrypt.dnsZones | nindent 12 }}
+        dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: {{ $.Values.letsencrypt.cloudflareApiToken.secretName }}
+              key: {{ $.Values.letsencrypt.cloudflareApiToken.key }}
+{{- end }}
+{{- end }}

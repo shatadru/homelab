@@ -1,7 +1,12 @@
 # Kind has no LAN MetalLB VIP and no Gateway API CRDs in this job.
 # Non-root Traefik cannot bind :80/:443 inside Kind, so use high ports.
 # Traefik chart v41+ takes Service type under service.spec.type.
+# Kind has no ClusterIssuer, so no wildcard certificate or default store.
+wildcardCertificate:
+  enabled: false
+
 traefik:
+  tlsStore: null
   providers:
     kubernetesGateway:
       enabled: false
