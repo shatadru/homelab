@@ -5,7 +5,7 @@ immich:
         main:
           image:
             repository: ghcr.io/immich-app/immich-server
-            tag: v4.0.0
+            tag: v4.0.1
 
   immich:
     persistence:
