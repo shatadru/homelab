@@ -21,6 +21,7 @@ repository.
 | `arr-qbit-credentials` | `media` | Configarr | `QBIT_USERNAME`, `QBIT_PASSWORD` |
 | `operator-oauth` | `tailscale` | Tailscale operator | `client_id`, `client_secret` |
 | `cloudflare-api-token` | `cert-manager` | Let's Encrypt DNS-01 | `api-token` |
+| `grafana-admin-credentials` | `monitoring` | Grafana admin login | `admin-user`, `admin-password` |
 
 The two database secrets must be type `kubernetes.io/basic-auth`. Set
 `username` to the role (`immich` or `paperless`). The app charts read the
