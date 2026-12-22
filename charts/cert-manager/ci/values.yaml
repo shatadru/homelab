@@ -3,6 +3,8 @@
 # The ClusterIssuer needs CRDs that are not established on the first install.
 homelabIssuer:
   enabled: false
+letsencrypt:
+  enabled: false
 
 cert-manager:
   startupapicheck:

@@ -3,9 +3,27 @@
 homelabIssuer:
   enabled: true
 
+# Let's Encrypt ClusterIssuers (templates/letsencrypt-clusterissuers.yaml).
+# Same Kind caveat as above. The Secret lives in the cert-manager namespace,
+# where cert-manager reads ClusterIssuer secrets.
+letsencrypt:
+  enabled: true
+  # The solver only answers for names under these zones.
+  dnsZones:
+    - home.shatadru.in
+  cloudflareApiToken:
+    secretName: cloudflare-api-token
+    key: api-token
+
 cert-manager:
   crds:
     enabled: true
+
+  # The DNS-01 self-check must see public DNS. The router answers
+  # home.shatadru.in names itself (split horizon), so ask public resolvers
+  # directly instead of the node's resolver.
+  dns01RecursiveNameservers: "1.1.1.1:53,1.0.0.1:53"
+  dns01RecursiveNameserversOnly: true
 
   resources:
     requests:

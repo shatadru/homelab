@@ -1,4 +1,21 @@
+# Let's Encrypt wildcard certificate (templates/wildcard-certificate.yaml).
+wildcardCertificate:
+  enabled: true
+  name: home-shatadru-in
+  # Must match traefik.tlsStore.default.defaultCertificate.secretName.
+  secretName: home-shatadru-in-tls
+  issuer: letsencrypt-prod
+  dnsNames:
+    - home.shatadru.in
+    - "*.home.shatadru.in"
+
 traefik:
+  # Served for any TLS host that has no certificate of its own.
+  tlsStore:
+    default:
+      defaultCertificate:
+        secretName: home-shatadru-in-tls
+
   providers:
     kubernetesGateway:
       enabled: true
