@@ -1,0 +1,141 @@
+# Nightly Paperless backup. The upstream chart (0.4.2 and 0.4.4) has no backup
+# feature, and Paperless itself cannot schedule exports from its UI, so this
+# runs the official document_exporter on a schedule.
+#
+# The export is a zip with every document (originals, archive versions,
+# thumbnails) and a manifest of all metadata, written to the `export`
+# subfolder of the paperless-ngx PVC on the NAS. It is what
+# `document_importer` restores from. The database itself lives on local-path
+# storage, so this is the only copy of the metadata that is off this node.
+{{- if .Values.backup.enabled }}
+{{- $pl := index .Values "paperless-ngx" }}
+{{- $registry := coalesce (($pl.global).image).registry $pl.image.registry }}
+{{- $keep := int .Values.backup.keep }}
+{{- if lt $keep 1 }}
+{{- fail "backup.keep must be at least 1; 0 would make the job delete every scheduled export" }}
+{{- end }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: paperless-ngx-backup
+  namespace: paperless-ngx
+  labels:
+    app.kubernetes.io/name: paperless-ngx-backup
+    app.kubernetes.io/part-of: paperless-ngx
+spec:
+  schedule: {{ .Values.backup.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: paperless-ngx-backup
+            app.kubernetes.io/part-of: paperless-ngx
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # Same identity as the Paperless pod, so files stay owned by
+          # paperless (uid 1000).
+          securityContext:
+            fsGroup: 1000
+          containers:
+            - name: export
+              # Same image as the running Paperless Deployment.
+              {{- if $pl.image.digest }}
+              image: "{{ $registry }}/{{ $pl.image.repository }}@{{ $pl.image.digest }}"
+              {{- else }}
+              image: "{{ $registry }}/{{ $pl.image.repository }}:{{ $pl.image.tag }}"
+              {{- end }}
+              imagePullPolicy: IfNotPresent
+              # The image's document_exporter wrapper needs the s6 init
+              # environment, so call manage.py directly.
+              command:
+                - bash
+                - -c
+                - |
+                  set -euo pipefail
+                  shopt -s nullglob
+                  export_dir=/usr/src/paperless/export
+                  keep={{ $keep }}
+                  name="paperless-export-$(date -u +%Y%m%dT%H%M%SZ)"
+                  cd /usr/src/paperless/src
+                  # Never add --delete: together with --zip it wipes every
+                  # other file in the export directory, older backups included.
+                  python3 manage.py document_exporter "$export_dir" \
+                    --zip --zip-name "$name" --no-progress-bar
+                  # The exporter writes <name>.zip.tmp and renames it only on
+                  # success. Check the result before touching older exports.
+                  python3 - "$export_dir/$name.zip" <<'PY'
+                  import sys, zipfile
+                  with zipfile.ZipFile(sys.argv[1]) as z:
+                      bad = z.testzip()
+                      if bad is not None:
+                          sys.exit(f"corrupt entry in new export: {bad}")
+                      if "manifest.json" not in z.namelist():
+                          sys.exit("new export has no manifest.json")
+                  print("verified", sys.argv[1])
+                  PY
+                  # Retention only ever considers files this job created:
+                  # exact name pattern, regular files, no symlinks. Manual
+                  # exports and anything else in the folder are never touched.
+                  mine=()
+                  for f in "$export_dir"/paperless-export-*.zip; do
+                    [[ "$(basename "$f")" =~ ^paperless-export-[0-9]{8}T[0-9]{6}Z\.zip$ ]] || continue
+                    [[ -f "$f" && ! -L "$f" ]] || continue
+                    mine+=("$f")
+                  done
+                  # The UTC timestamp in the name sorts chronologically.
+                  if (( ${#mine[@]} > keep )); then
+                    mapfile -t old < <(printf '%s\n' "${mine[@]}" | sort | head -n "$(( ${#mine[@]} - keep ))")
+                    for f in "${old[@]}"; do
+                      echo "removing old export $f"
+                      rm -f -- "$f"
+                    done
+                  fi
+                  ls -la "$export_dir"
+              envFrom:
+                - secretRef:
+                    name: paperless-ngx
+              env:
+                - name: PAPERLESS_SECRET_KEY
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $pl.config.secretKey.existingSecret.name }}
+                      key: {{ $pl.config.secretKey.existingSecret.key }}
+                - name: PAPERLESS_DBPASS
+                  valueFrom:
+                    secretKeyRef:
+                      name: {{ $pl.config.database.existingSecret.name }}
+                      key: {{ $pl.config.database.existingSecret.passwordKey }}
+              securityContext:
+                runAsUser: 1000
+                runAsGroup: 1000
+                runAsNonRoot: true
+                allowPrivilegeEscalation: false
+                capabilities:
+                  drop:
+                    - ALL
+              resources:
+                {{- toYaml .Values.backup.resources | nindent 16 }}
+              # The exporter takes Paperless's media lock (a file in media/),
+              # so these mounts stay writable, as in the Deployment.
+              volumeMounts:
+                - name: storage
+                  mountPath: /usr/src/paperless/data
+                  subPath: data
+                - name: storage
+                  mountPath: /usr/src/paperless/media
+                  subPath: media
+                - name: storage
+                  mountPath: /usr/src/paperless/export
+                  subPath: export
+          volumes:
+            - name: storage
+              persistentVolumeClaim:
+                claimName: paperless-ngx
+{{- end }}
