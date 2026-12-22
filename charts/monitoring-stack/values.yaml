@@ -3,13 +3,11 @@ kube-prometheus-stack:
     ingress:
       enabled: true
       ingressClassName: traefik
-      annotations:
-        cert-manager.io/cluster-issuer: homelab-selfsigned
       hosts:
         - alertmanager.home.shatadru.in
       tls:
-        - secretName: alertmanager-tls
-          hosts:
+        # No secretName: Traefik serves the wildcard default certificate.
+        - hosts:
             - alertmanager.home.shatadru.in
     alertmanagerSpec:
       resources:
@@ -24,13 +22,11 @@ kube-prometheus-stack:
     ingress:
       enabled: true
       ingressClassName: traefik
-      annotations:
-        cert-manager.io/cluster-issuer: homelab-selfsigned
       hosts:
         - grafana.home.shatadru.in
       tls:
-        - secretName: grafana-tls
-          hosts:
+        # No secretName: Traefik serves the wildcard default certificate.
+        - hosts:
             - grafana.home.shatadru.in
     resources:
       requests:
@@ -52,13 +48,11 @@ kube-prometheus-stack:
     ingress:
       enabled: true
       ingressClassName: traefik
-      annotations:
-        cert-manager.io/cluster-issuer: homelab-selfsigned
       hosts:
         - prometheus.home.shatadru.in
       tls:
-        - secretName: prometheus-tls
-          hosts:
+        # No secretName: Traefik serves the wildcard default certificate.
+        - hosts:
             - prometheus.home.shatadru.in
     prometheusSpec:
       resources:

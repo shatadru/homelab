@@ -2,13 +2,11 @@ gatus:
   ingress:
     enabled: true
     ingressClassName: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
     hosts:
       - gatus.home.shatadru.in
     tls:
-      - secretName: gatus-tls
-        hosts:
+      # No secretName: Traefik serves the wildcard default certificate.
+      - hosts:
           - gatus.home.shatadru.in
 
   resources:

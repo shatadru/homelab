@@ -14,15 +14,15 @@ argo-cd:
     ingress:
       enabled: true
       ingressClassName: traefik
-      tls: true
       hostname: argocd.home.shatadru.in
+      # tls: true would name the argocd-server-tls secret. Use extraTls for
+      # hosts only, so Traefik serves the wildcard default certificate.
+      tls: false
+      extraTls:
+        - hosts:
+            - argocd.home.shatadru.in
     certificate:
-      enabled: true
-      domain: argocd.home.shatadru.in
-      issuer:
-        group: cert-manager.io
-        kind: ClusterIssuer
-        name: homelab-selfsigned
+      enabled: false
     resources:
       requests:
         cpu: 100m

@@ -25,10 +25,10 @@ opencloud:
       collabora: collabora.home.shatadru.in
       companion: companion.home.shatadru.in
     tls:
-      # Traefik terminates TLS. This flag only adds Ingress spec.tls so
-      # cert-manager can fill the secrets. It does not turn on in-pod TLS.
+      # Traefik terminates TLS. This flag only adds Ingress spec.tls hosts;
+      # with no secretName, Traefik serves the wildcard default certificate.
+      # It does not turn on in-pod TLS.
       enabled: true
-      secretName: opencloud-tls
     storage:
       storageClass: nas-nfs
 
@@ -143,8 +143,6 @@ opencloud:
   ingress:
     enabled: true
     ingressClassName: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
 
   # ---------------------------------------------------------------------
   # MONITORING

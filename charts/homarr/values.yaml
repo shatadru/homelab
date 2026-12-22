@@ -23,16 +23,14 @@ homarr:
   ingress:
     enabled: true
     ingressClassName: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
     hosts:
       - host: homarr.home.shatadru.in
         paths:
           - path: /
             pathType: Prefix
     tls:
-      - secretName: homarr-tls
-        hosts:
+      # No secretName: Traefik serves the wildcard default certificate.
+      - hosts:
           - homarr.home.shatadru.in
 
   persistence:

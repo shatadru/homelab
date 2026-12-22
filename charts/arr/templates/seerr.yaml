@@ -135,14 +135,12 @@ metadata:
     app.kubernetes.io/name: seerr
     app.kubernetes.io/instance: arr
     app.kubernetes.io/part-of: arr
-  annotations:
-    cert-manager.io/cluster-issuer: homelab-selfsigned
 spec:
   ingressClassName: traefik
+  # No secretName: Traefik serves the wildcard default certificate.
   tls:
     - hosts:
         - {{ .Values.seerr.hostname | quote }}
-      secretName: arr-seerr-tls
   rules:
     - host: {{ .Values.seerr.hostname | quote }}
       http:

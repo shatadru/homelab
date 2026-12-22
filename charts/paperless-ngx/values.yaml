@@ -86,17 +86,16 @@ paperless-ngx:
   ingress:
     enabled: true
     className: traefik
-    annotations:
-      cert-manager.io/cluster-issuer: homelab-selfsigned
     hosts:
       - host: paperless.home.shatadru.in
         paths:
           - path: /
             pathType: Prefix
-    tls:
-      - secretName: paperless-ngx-tls
-        hosts:
-          - paperless.home.shatadru.in
+    # The chart's schema requires a secretName on every tls entry, so list
+    # none: Traefik's websecure entry point applies TLS to every router and
+    # serves the wildcard default certificate. PAPERLESS_URL is pinned in
+    # config.url, so the chart does not need tls to build an https URL.
+    tls: []
 
   # Use the managed CNPG instance below instead of the chart's archived
   # bitnamilegacy PostgreSQL dependency.

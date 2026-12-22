@@ -59,8 +59,6 @@ immich:
       main:
         enabled: true
         className: traefik
-        annotations:
-          cert-manager.io/cluster-issuer: homelab-selfsigned
         hosts:
           - host: immich.home.shatadru.in
             paths:
@@ -68,8 +66,8 @@ immich:
                 service:
                   identifier: main
         tls:
-          - secretName: immich-tls
-            hosts:
+          # No secretName: Traefik serves the wildcard default certificate.
+          - hosts:
               - immich.home.shatadru.in
 
       tailscale:
