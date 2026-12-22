@@ -20,9 +20,11 @@ cert-manager:
     enabled: true
 
   # The DNS-01 self-check must see public DNS. The router answers
-  # home.shatadru.in names itself (split horizon), so ask public resolvers
-  # directly instead of the node's resolver.
-  dns01RecursiveNameservers: "1.1.1.1:53,1.0.0.1:53"
+  # home.shatadru.in names itself (split horizon), and plain DNS on port 53 is
+  # intercepted on the way out (the VPN's DNS leak protection answers any
+  # :53 query, even to Cloudflare's own nameservers, and cached the empty TXT
+  # answer). DNS over HTTPS cannot be intercepted that way.
+  dns01RecursiveNameservers: "https://1.1.1.1/dns-query,https://1.0.0.1/dns-query"
   dns01RecursiveNameserversOnly: true
 
   resources:
