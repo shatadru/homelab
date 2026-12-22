@@ -70,8 +70,14 @@ curl -fsS -c "$cookie" \
 # default Manual torrent management mode the category save path is ignored
 # and files go to the default save path (~/Downloads on the VM), which the
 # arr pods cannot see. Automatic mode makes the category paths apply.
+#
+# Seeding stops at ratio 2 or after 14 days (20160 minutes), whichever comes
+# first. max_ratio_act 0 is "Stop" (1 would remove the torrent, 3 would also
+# delete its files); Sonarr and Radarr then remove stopped torrents they have
+# imported, and the library copies stay because imports are hardlinks.
+# UPnP is off: the VM sits behind the router's VPN, so it serves no purpose.
 curl -fsS -b "$cookie" \
-  --data-urlencode 'json={"save_path":"/data/torrents","temp_path_enabled":true,"temp_path":"/data/torrents/incomplete","auto_tmm_enabled":true}' \
+  --data-urlencode 'json={"save_path":"/data/torrents","temp_path_enabled":true,"temp_path":"/data/torrents/incomplete","auto_tmm_enabled":true,"max_ratio_enabled":true,"max_ratio":2,"max_seeding_time_enabled":true,"max_seeding_time":20160,"max_ratio_act":0,"upnp":false}' \
   "${QBIT_URL}/api/v2/app/setPreferences" >/dev/null
 
 # Create the categories, or fix their save path if they already exist.

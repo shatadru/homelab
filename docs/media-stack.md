@@ -141,6 +141,10 @@ qBittorrent settings through its Web API:
   downloads to its default path, which the arr pods cannot see.
 - category `tv` → `/data/torrents/tv`
 - category `movies` → `/data/torrents/movies`
+- seeding stops at ratio 2 or after 14 days; the torrent is stopped, then
+  Sonarr/Radarr remove it (their download clients have *Remove Completed*
+  on). The library copy stays because imports are hardlinks.
+- UPnP off
 
 Other expectations:
 
