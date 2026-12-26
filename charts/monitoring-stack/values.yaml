@@ -19,6 +19,15 @@ kube-prometheus-stack:
           memory: "512Mi"
 
   grafana:
+    # Admin login from an out-of-band Secret (docs/secrets-and-storage.md).
+    # Without it the chart generates a random password on every render, because
+    # Argo CD cannot look up the existing one. Each commit then changed the
+    # Secret and its checksum restarted Grafana, whose database is an emptyDir,
+    # so the login changed and UI-made changes were lost on every merge.
+    admin:
+      existingSecret: grafana-admin-credentials
+      userKey: admin-user
+      passwordKey: admin-password
     ingress:
       enabled: true
       ingressClassName: traefik
