@@ -1,6 +1,6 @@
 dependencies:
 - name: paperless-ngx
   repository: https://codeopsms.github.io/paperless-ngx-helm-chart/
-  version: 0.4.2
-digest: sha256:a00f34942b8c7e09fa8a266124371e223d9903856a3c9421fdedf3cee0b8f9d9
-generated: "2026-11-18T05:11:04.556801682Z"
+  version: 0.4.5
+digest: sha256:435aa234e592f602e97c4ffbc3acc78258599d15561f5098c3ac7cbecb4ea886
+generated: "2026-12-23T03:02:22.981171077Z"
