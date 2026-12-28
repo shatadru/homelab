@@ -35,7 +35,8 @@ through each UI:
 
 - root folders
 - qBittorrent download client
-- TRaSH WEB-1080p, HD Blu-ray/WEB and UHD Blu-ray/WEB quality profiles
+- TRaSH WEB-1080p and HD Blu-ray/WEB quality profiles (1080p: the projector
+  is native 1080p without HDR)
 - custom formats and media naming
 - Prowlarr applications and indexer sync
 
@@ -262,10 +263,8 @@ The script:
   mixed libraries do not group episodes into series properly
 - creates the Seerr owner from the Jellyfin admin, points Jellyfin links at
   `https://jellyfin.home.shatadru.in`, and enables the Jellyfin libraries
-- adds Sonarr (`WEB-1080p`, `/data/media/tv`) and Radarr (`UHD Bluray + WEB`,
-  `/data/media/movies`) as the default servers, then finishes the wizard.
-  `UHD Bluray + WEB` only accepts 2160p; request a film that has no 4K
-  release with `HD Bluray + WEB` instead
+- adds Sonarr (`WEB-1080p`, `/data/media/tv`) and Radarr (`HD Bluray + WEB`,
+  `/data/media/movies`) as the default servers, then finishes the wizard
 
 It is safe to re-run: existing libraries and servers are updated, not
 duplicated. Secrets are never passed as command-line arguments; the script
