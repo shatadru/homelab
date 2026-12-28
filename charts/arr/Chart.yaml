@@ -9,3 +9,9 @@ dependencies:
   - name: kube-arr
     repository: https://charts.simplyzee.dev
     version: 0.3.0
+  # Exportarr has no chart of its own, so run it on the generic app-template.
+  # renovate: datasource=helm depName=app-template registryUrl=https://bjw-s-labs.github.io/helm-charts
+  - name: app-template
+    alias: exportarr
+    repository: https://bjw-s-labs.github.io/helm-charts
+    version: 5.5.2
