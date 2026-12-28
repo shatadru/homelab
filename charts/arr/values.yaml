@@ -91,7 +91,7 @@ kube-arr:
       existingClaim: arr-prowlarr-config
     image:
       repository: lscr.io/linuxserver/prowlarr
-      tag: version-2.6.5.5623
+      tag: version-3.2.1.5871
   lidarr:
     enabled: false
   jackett:
