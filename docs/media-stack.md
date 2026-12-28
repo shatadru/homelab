@@ -3,7 +3,7 @@
 The media automation stack is split between Kubernetes and the isolated
 qBittorrent VM.
 
-- **Kubernetes:** Prowlarr, Sonarr, Radarr, Bazarr
+- **Kubernetes:** Prowlarr, Sonarr, Radarr, Bazarr, Seerr, Cleanuparr
 - **VM:** qBittorrent, behind the GL.iNet NordVPN client
 - **Storage:** one shared NFS export at `/volume1/media`
 - **Configuration:** Configarr, driven by the same TRaSH Guides used by Recyclarr
@@ -228,8 +228,16 @@ The chart creates:
 - `radarr.home.shatadru.in`
 - `bazarr.home.shatadru.in`
 - `seerr.home.shatadru.in`
+- `cleanuparr.home.shatadru.in`
 
 LAN only. Do not expose them publicly.
+
+## Cleanuparr
+
+Removes stalled and failed downloads, blocklists them and searches again.
+UI: `cleanuparr.home.shatadru.in`. Settings live in its database, not in Git:
+create the login on first visit, add Sonarr, Radarr and the download client,
+then enable the Queue Cleaner.
 
 ## Optional additions
 
