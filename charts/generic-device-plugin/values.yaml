@@ -1,5 +1,6 @@
 # Advertises the node's AMD Radeon 610M render node as the extended resource
-# squat.ai/dri. A pod that requests it gets /dev/dri/renderD128 added to its
+# devic.es/dri (devic.es is the plugin's default --domain since 0.3.0; older
+# releases used squat.ai). A pod that requests it gets /dev/dri/renderD128 added to its
 # device cgroup by the kubelet. Mounting /dev/dri with hostPath alone does not
 # do that: the container sees the file, but opening it fails with "Operation
 # not permitted", so Jellyfin could never use VAAPI.
