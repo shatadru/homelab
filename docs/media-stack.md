@@ -35,8 +35,11 @@ through each UI:
 
 - root folders
 - qBittorrent download client
-- TRaSH WEB-1080p and HD Blu-ray/WEB quality profiles (1080p: the projector
-  is native 1080p without HDR)
+- quality profiles (1080p):
+  - TV: `HD-1080p Compact` (default), any 1080p source, no upgrades
+  - TV: `HD-1080p Compact (English audio)` for dubbed non-English shows
+  - Movies: TRaSH `HD Bluray + WEB`
+  - x265 scored 0; releases without the original language rejected
 - custom formats and media naming
 - Prowlarr applications and indexer sync
 
@@ -263,7 +266,7 @@ The script:
   mixed libraries do not group episodes into series properly
 - creates the Seerr owner from the Jellyfin admin, points Jellyfin links at
   `https://jellyfin.home.shatadru.in`, and enables the Jellyfin libraries
-- adds Sonarr (`WEB-1080p`, `/data/media/tv`) and Radarr (`HD Bluray + WEB`,
+- adds Sonarr (`HD-1080p Compact`, `/data/media/tv`) and Radarr (`HD Bluray + WEB`,
   `/data/media/movies`) as the default servers, then finishes the wizard
 
 It is safe to re-run: existing libraries and servers are updated, not
