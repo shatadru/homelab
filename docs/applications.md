@@ -29,7 +29,7 @@ Two groups: infrastructure (shared platform) and workloads (services you use).
 | homepage | `charts/homepage` | `homepage` | Dashboard at `home.shatadru.in` on bjw-s app-template. Config in Git, cluster and app widgets |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
 | jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
-| arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Seerr, Configarr, Cleanuparr. External qBittorrent VM |
+| arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Seerr, Configarr, Cleanuparr, Exportarr metrics. External qBittorrent VM |
 | labforge | `charts/labforge` | `labforge` | KVM lab control plane. Pocket ID + oauth2-proxy login, ntfy chat |
 
 ## How traffic reaches apps

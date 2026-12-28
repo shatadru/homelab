@@ -137,3 +137,116 @@ cleanuparr:
     limits:
       cpu: "1"
       memory: 512Mi
+
+# Prometheus metrics for the *arr apps (library size, missing, queue), on
+# bjw-s app-template. One pod, one container per app; keys from arr-api-keys.
+exportarr:
+  global:
+    fullnameOverride: exportarr
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 65534
+      runAsGroup: 65534
+      seccompProfile:
+        type: RuntimeDefault
+
+  controllers:
+    exportarr:
+      containers:
+        sonarr:
+          image: &image
+            repository: ghcr.io/onedr0p/exportarr
+            tag: v2.3.0
+          args: [sonarr]
+          env:
+            PORT: "9707"
+            URL: http://arr-sonarr:8989
+            APIKEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: SONARR_API_KEY
+          # Measured 2026-12-28: 1-4m CPU and 4-7Mi per container.
+          resources: &resources
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              cpu: 100m
+              memory: 64Mi
+          securityContext: &securityContext
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+        radarr:
+          image: *image
+          args: [radarr]
+          env:
+            PORT: "9708"
+            URL: http://arr-radarr:7878
+            APIKEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: RADARR_API_KEY
+          resources: *resources
+          securityContext: *securityContext
+        prowlarr:
+          image: *image
+          args: [prowlarr]
+          env:
+            PORT: "9709"
+            URL: http://arr-prowlarr:9696
+            APIKEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: PROWLARR_API_KEY
+          resources: *resources
+          securityContext: *securityContext
+        bazarr:
+          image: *image
+          args: [bazarr]
+          env:
+            PORT: "9710"
+            URL: http://arr-bazarr:6767
+            APIKEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: BAZARR_API_KEY
+          resources: *resources
+          securityContext: *securityContext
+
+  service:
+    exportarr:
+      controller: exportarr
+      ports:
+        sonarr:
+          port: 9707
+        radarr:
+          port: 9708
+        prowlarr:
+          port: 9709
+        bazarr:
+          port: 9710
+
+  # Each scrape makes Exportarr query the app's API, so scrape gently.
+  serviceMonitor:
+    exportarr:
+      service:
+        identifier: exportarr
+      endpoints:
+        - &endpoint
+          port: sonarr
+          scheme: http
+          path: /metrics
+          interval: 2m
+          scrapeTimeout: 60s
+        - <<: *endpoint
+          port: radarr
+        - <<: *endpoint
+          port: prowlarr
+        - <<: *endpoint
+          port: bazarr

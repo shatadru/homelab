@@ -2,5 +2,8 @@ dependencies:
 - name: kube-arr
   repository: https://charts.simplyzee.dev
   version: 0.3.0
-digest: sha256:b8f72d0ef5218b416629ab47c3db5e6a3693969a3319a07c69755d55a30d32be
-generated: "2026-12-15T03:01:19.443766705Z"
+- name: app-template
+  repository: https://bjw-s-labs.github.io/helm-charts
+  version: 5.5.2
+digest: sha256:368d5ee7c1d2367c67e95c49fd330f53e5916dfe03e40ffdd30cd0fe6e570537
+generated: "2026-12-28T22:52:40.103777723Z"
