@@ -8,7 +8,8 @@
 #   ./scripts/homepage-bootstrap.sh
 #
 # It asks once for an Immich API key with the server.statistics permission
-# (Immich: Account Settings > API Keys); press Enter to skip.
+# (Immich: Account Settings > API Keys) and for the NAS web UI URL; press
+# Enter to skip either.
 set -euo pipefail
 
 NAMESPACE="${NAMESPACE:-homepage}"
@@ -104,6 +105,11 @@ if [[ -z "$IMMICH_API_KEY" && -t 0 ]] && ! jq -e '.HOMEPAGE_VAR_IMMICH_KEY' <<<"
   read -rsp "Immich API key (Enter to skip): " IMMICH_API_KEY
   echo
 fi
+# The storage card links to the NAS web UI on the LAN, e.g. https://<ip>:<port>.
+NAS_URL="${NAS_URL:-}"
+if [[ -z "$NAS_URL" && -t 0 ]] && ! jq -e '.HOMEPAGE_VAR_NAS_URL' <<<"$EXISTING" >/dev/null; then
+  read -rp "NAS web UI URL (Enter to skip): " NAS_URL
+fi
 
 kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 
@@ -125,10 +131,11 @@ kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -
     HOMEPAGE_VAR_GRAFANA_USERNAME: ((.["admin-user"] // "") | @base64d),
     HOMEPAGE_VAR_GRAFANA_PASSWORD: ((.["admin-password"] // "") | @base64d)}'
   SEERR_KEY="$SEERR_KEY" JELLYFIN_KEY="$JELLYFIN_KEY" PAPERLESS_TOKEN="$PAPERLESS_TOKEN" \
-    ARGOCD_TOKEN="$ARGOCD_TOKEN" IMMICH_API_KEY="$IMMICH_API_KEY" jq -cn '{HOMEPAGE_VAR_SEERR_KEY: env.SEERR_KEY, HOMEPAGE_VAR_JELLYFIN_KEY: env.JELLYFIN_KEY,
+    ARGOCD_TOKEN="$ARGOCD_TOKEN" IMMICH_API_KEY="$IMMICH_API_KEY" NAS_URL="$NAS_URL" jq -cn '{HOMEPAGE_VAR_SEERR_KEY: env.SEERR_KEY, HOMEPAGE_VAR_JELLYFIN_KEY: env.JELLYFIN_KEY,
     HOMEPAGE_VAR_PAPERLESS_TOKEN: (env.PAPERLESS_TOKEN // ""),
     HOMEPAGE_VAR_ARGOCD_TOKEN: (env.ARGOCD_TOKEN // ""),
-    HOMEPAGE_VAR_IMMICH_KEY: (env.IMMICH_API_KEY // "")}'
+    HOMEPAGE_VAR_IMMICH_KEY: (env.IMMICH_API_KEY // ""),
+    HOMEPAGE_VAR_NAS_URL: (env.NAS_URL // "")}'
 } | jq -cs --argjson existing "$EXISTING" --arg ns "$NAMESPACE" '
     (add | with_entries(select(.value != ""))) as $new
     | {apiVersion: "v1", kind: "Secret", type: "Opaque",
@@ -138,7 +145,7 @@ kubectl create namespace "$NAMESPACE" --dry-run=client -o yaml | kubectl apply -
 
 kubectl get secret -n "$NAMESPACE" homepage-widgets -o json | jq -r '
   "Homepage widget keys in \(.metadata.namespace)/homepage-widgets: \(.data | keys | map(sub("HOMEPAGE_VAR_"; "")) | join(", "))"'
-for key in IMMICH_KEY ARGOCD_TOKEN PAPERLESS_TOKEN GRAFANA_PASSWORD; do
+for key in IMMICH_KEY ARGOCD_TOKEN PAPERLESS_TOKEN GRAFANA_PASSWORD NAS_URL; do
   kubectl get secret -n "$NAMESPACE" homepage-widgets -o json |
     jq -e --arg k "HOMEPAGE_VAR_${key}" '.data[$k]' >/dev/null || echo "  not set yet: ${key} (that widget shows an error)"
 done
