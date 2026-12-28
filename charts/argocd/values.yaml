@@ -30,6 +30,11 @@ argo-cd:
             - argocd.home.shatadru.in
     certificate:
       enabled: false
+    # Shared by the controller, repo server and ApplicationSet controller.
+    metrics: &metrics
+      enabled: true
+      serviceMonitor:
+        enabled: true
     resources:
       requests:
         cpu: 100m
@@ -39,9 +44,7 @@ argo-cd:
         memory: "512Mi"
 
   controller:
-    metrics:
-      serviceMonitor:
-        enabled: false
+    metrics: *metrics
     resources:
       requests:
         cpu: 250m
@@ -51,9 +54,7 @@ argo-cd:
         memory: "1Gi"
 
   repoServer:
-    metrics:
-      serviceMonitor:
-        enabled: false
+    metrics: *metrics
     resources:
       requests:
         cpu: 250m
@@ -63,9 +64,7 @@ argo-cd:
         memory: "1Gi"
 
   applicationSet:
-    metrics:
-      serviceMonitor:
-        enabled: false
+    metrics: *metrics
     resources:
       requests:
         cpu: 100m
