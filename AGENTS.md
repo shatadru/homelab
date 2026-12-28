@@ -5,6 +5,26 @@ GitOps homelab: the desired state of a single K3s cluster lives here, and
 ArgO CD syncs `main` into the cluster. **You change the cluster by merging a
 pull request**, not by running `kubectl apply` against manifests in this repository.
 
+## Principles
+
+- **GitOps first.** Everything lives in Git and reaches the cluster through
+  Argo CD. Out-of-band steps are only for secrets and private values, kept
+  to a minimum and listed in `docs/install.md`.
+- **Re-use upstream.** Prefer a maintained upstream chart, or bjw-s
+  app-template when there is none, over our own templates or code.
+- **DRY.** Each value has one source of truth.
+- **Pragmatic about load.** Everything runs on one node. Add only what is
+  needed, and use a CronJob instead of a Deployment when a schedule works.
+- **Measured resources.** Every container has requests and limits, based on
+  observed usage.
+- **Renovate tracks every version.** Pin image tags and chart versions where
+  Renovate can update them.
+- **Redeployable.** The whole stack must come back from `docs/install.md`
+  without manual fixes.
+- **Nothing confidential in Git.** No addresses, internal hostnames, node
+  names or usernames; keep them in Secrets or the gitignored `local/`
+  folder.
+
 ## Repository layout
 
 ```text
@@ -130,9 +150,9 @@ This repository is public.
 - Body: what changed and why, wrapped at 72 columns. Leave out test logs and
   anything obvious from the diff.
 - PR title and description match the commit.
-- Keep docs short. Do not publish network or VPN details, addresses, tracker
-  or indexer names, or how downloads behave. Keep them in the gitignored
-  `local/` folder.
+- Keep docs short. Do not publish network or VPN details, addresses,
+  internal hostnames, tracker or indexer names, or how downloads behave.
+  Keep them in the gitignored `local/` folder.
 
 ## Good first questions when adding/changing an app
 
