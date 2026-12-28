@@ -17,6 +17,66 @@ kube-prometheus-stack:
         limits:
           cpu: "500m"
           memory: "512Mi"
+      # Slack webhook URL (key webhook-url), created out of band; see
+      # docs/secrets-and-storage.md. Alertmanager does not start without it.
+      secrets:
+        - alertmanager-slack
+    # Warning and critical alerts go to Slack; info alerts and the
+    # always-firing Watchdog do not. The inhibit rules are the chart's.
+    config:
+      global:
+        resolve_timeout: 5m
+      route:
+        receiver: "null"
+        group_by: [namespace, alertname]
+        group_wait: 30s
+        group_interval: 5m
+        repeat_interval: 12h
+        routes:
+          - receiver: "null"
+            matchers:
+              - alertname =~ "Watchdog|InfoInhibitor"
+          - receiver: slack
+            matchers:
+              - severity =~ "warning|critical"
+      receivers:
+        - name: "null"
+        - name: slack
+          slack_configs:
+            - api_url_file: /etc/alertmanager/secrets/alertmanager-slack/webhook-url
+              send_resolved: true
+              title_link: https://alertmanager.home.shatadru.in
+              title: >-
+                {{ if eq .Status "firing" }}:red_circle:{{ else }}:white_check_mark:{{ end }}
+                {{ .CommonLabels.alertname }}{{ with .CommonLabels.namespace }} in {{ . }}{{ end }}
+              text: >-
+                {{ range .Alerts }}*{{ .Labels.severity }}*
+                {{ with .Annotations.summary }}{{ . }}{{ else }}{{ .Annotations.description }}{{ end }}
+                {{ with .Labels.pod }}(`{{ . }}`){{ end }}
+                {{ "\n" }}{{ end }}
+      inhibit_rules:
+        - source_matchers: [severity = critical]
+          target_matchers: [severity =~ warning|info]
+          equal: [namespace, alertname]
+        - source_matchers: [severity = warning]
+          target_matchers: [severity = info]
+          equal: [namespace, alertname]
+        - source_matchers: [alertname = InfoInhibitor]
+          target_matchers: [severity = info]
+          equal: [namespace]
+        - target_matchers: [alertname = InfoInhibitor]
+      templates:
+        - /etc/alertmanager/config/*.tmpl
+
+  # K3s runs these inside its own process and does not expose their
+  # metrics, so these targets only raised false "Down" alerts. Cilium
+  # replaces kube-proxy.
+  kubeControllerManager:
+    enabled: false
+  kubeScheduler:
+    enabled: false
+  kubeProxy:
+    enabled: false
 
   grafana:
     # Admin login from an out-of-band Secret (docs/secrets-and-storage.md).

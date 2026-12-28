@@ -22,11 +22,13 @@ repository.
 | `arr-qbit-credentials` | `media` | Configarr | `QBIT_HOST`, `QBIT_USERNAME`, `QBIT_PASSWORD` |
 | `operator-oauth` | `tailscale` | Tailscale operator | `client_id`, `client_secret` |
 | `cloudflare-api-token` | `cert-manager` | Let's Encrypt DNS-01 | `api-token` |
+| `alertmanager-slack` | `monitoring` | Alertmanager Slack alerts; Alertmanager does not start without it | `webhook-url` |
 | `grafana-admin-credentials` | `monitoring` | Grafana admin login | `admin-user`, `admin-password` |
 
 The two database secrets must be type `kubernetes.io/basic-auth`. Set
 `username` to the role (`immich` or `paperless`). The app charts read the
 `password` key. Homarr's key can be created with `openssl rand -hex 32`.
+`webhook-url` is a Slack incoming webhook URL; it decides the channel.
 The Cloudflare token needs **Zone → DNS → Edit** and **Zone → Zone → Read**,
 limited to the `shatadru.in` zone.
 
