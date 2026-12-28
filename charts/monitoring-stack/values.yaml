@@ -134,6 +134,21 @@ kube-prometheus-stack:
 
   # The operator also sizes the config-reloader sidecars it injects into the
   # Prometheus and Alertmanager pods (see --config-reloader-* args).
+  # Alerts from other charts' metrics; routed to Slack like the rest.
+  additionalPrometheusRulesMap:
+    gatus:
+      groups:
+        - name: gatus
+          rules:
+            - alert: GatusEndpointDown
+              expr: gatus_results_endpoint_success == 0
+              for: 5m
+              labels:
+                severity: warning
+              annotations:
+                summary: "{{ $labels.name }} ({{ $labels.group }}) fails its Gatus check"
+                description: "See https://gatus.home.shatadru.in for the failing condition."
+
   prometheusOperator:
     resources:
       requests:

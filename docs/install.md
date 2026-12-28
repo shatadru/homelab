@@ -46,7 +46,7 @@ that app is specific to this homelab. Then replace these values with your own:
 | Domain | Find with `git grep -n shatadru.in` |
 | Node IP | `bootstrap/k3s/config.yaml`, `bootstrap/k3s/cilium-values.yaml`, `charts/cilium/values.yaml` |
 | LoadBalancer pool, LAN interface | `charts/metallb/values.yaml` |
-| Traefik IP | `charts/traefik/values.yaml`, `charts/gatus/values.yaml` |
+| Traefik IP | `charts/traefik/values.yaml` |
 | NAS address and export paths | `charts/nfs-csi/values.yaml`, `charts/jellyfin/values.yaml`, `charts/immich/templates/library-pv.yaml`, `charts/arr/templates/media-pv.yaml` |
 | Upstream DNS | `bootstrap/k3s/resolv.conf` |
 | Tailnet name | `charts/paperless-ngx/values.yaml` |

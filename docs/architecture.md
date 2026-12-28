@@ -51,8 +51,9 @@ graph TD
 | `10.43.0.0/16` | Service CIDR |
 
 The first node is `minisforum-server`. Traefik requests a fixed VIP from
-the MetalLB pool, and Gatus checks it over HTTPS with a Host header. The
-process listens on 8000. The Service still publishes 80 and 443, and port
+the MetalLB pool. Gatus checks every app through its hostname, and a
+failing check alerts in Slack. Traefik
+listens on 8000. The Service still publishes 80 and 443, and port
 80 redirects to HTTPS. Setting the container port back to 80 makes the
 non-root pod fail. The node is multi-homed, so the
 `L2Advertisement` is pinned to the LAN interface; without that MetalLB also
