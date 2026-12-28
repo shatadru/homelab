@@ -23,7 +23,7 @@ spec:
             # from Git. Without the ConfigMap the result equals the Git config.
             # See docs/media-stack.md.
             - name: merge-config
-              image: mikefarah/yq:4.55.1
+              image: "{{ .Values.configarr.mergeImage.repository }}:{{ .Values.configarr.mergeImage.tag }}"
               imagePullPolicy: IfNotPresent
               command:
                 - sh
@@ -56,7 +56,7 @@ spec:
                   mountPath: /work
           containers:
             - name: configarr
-              image: ghcr.io/raydak-labs/configarr:1.41.1
+              image: "{{ .Values.configarr.image.repository }}:{{ .Values.configarr.image.tag }}"
               imagePullPolicy: IfNotPresent
               env:
                 # Fail loudly on config mistakes (unknown templates, unknown

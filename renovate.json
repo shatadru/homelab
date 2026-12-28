@@ -49,6 +49,12 @@
       "rangeStrategy": "bump",
       "groupName": "paperless-ngx-chart",
       "groupSlug": "paperless-ngx"
+    },
+    {
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["lscr.io/linuxserver/**"],
+      "description": "linuxserver.io tags look like version-4.0.20.3014 or version-v1.6.1; parse them so the *arr images get update PRs",
+      "versioning": "regex:^version-v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?$"
     }
   ],
   "ignorePaths": [],
