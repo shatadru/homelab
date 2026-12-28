@@ -10,6 +10,11 @@ homelabPool:
     - enp3s0
 
 metallb:
+  prometheus:
+    serviceAccount: monitoring-stack-kube-prom-prometheus
+    namespace: monitoring
+    serviceMonitor:
+      enabled: true
   # This homelab uses Layer 2 advertisement only; BGP is not required.
   frrk8s:
     enabled: false

@@ -5,7 +5,12 @@
 wildcardCertificate:
   enabled: false
 
+# Kind has no Prometheus Operator CRDs.
 traefik:
+  metrics:
+    prometheus:
+      serviceMonitor:
+        enabled: false
   tlsStore: null
   providers:
     kubernetesGateway:

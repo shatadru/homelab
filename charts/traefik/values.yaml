@@ -10,6 +10,14 @@ wildcardCertificate:
     - "*.home.shatadru.in"
 
 traefik:
+  metrics:
+    prometheus:
+      service:
+        enabled: true
+      # Render without asking the API for the CRDs (Argo CD, local checks).
+      disableAPICheck: true
+      serviceMonitor:
+        enabled: true
   # Served for any TLS host that has no certificate of its own.
   tlsStore:
     default:
