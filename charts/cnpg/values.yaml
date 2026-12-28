@@ -1,4 +1,6 @@
 cloudnative-pg:
+  monitoring:
+    podMonitorEnabled: true
   webhook:
     startupProbe:
       failureThreshold: 60

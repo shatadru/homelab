@@ -9,3 +9,7 @@ letsencrypt:
 cert-manager:
   startupapicheck:
     enabled: false
+  # Kind has no Prometheus Operator CRDs.
+  prometheus:
+    servicemonitor:
+      enabled: false

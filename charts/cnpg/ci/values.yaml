@@ -1,2 +1,5 @@
 # Kind / CI overrides. Merged after values.yaml.
-cloudnative-pg: {}
+# Kind has no Prometheus Operator CRDs.
+cloudnative-pg:
+  monitoring:
+    podMonitorEnabled: false
