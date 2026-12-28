@@ -124,7 +124,7 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
   `set -a; . local/install.env; set +a` before running the scripts.
 - **Homepage:** run `scripts/homepage-bootstrap.sh` after the media scripts.
   It copies the widget keys into `homepage-widgets` and asks for an Immich
-  API key with the `server.statistics` permission.
+  API key with the `server.statistics` permission and the NAS web UI URL.
 - **Immich:** create the admin account on first visit.
 - **Grafana:** sign in with `grafana-admin-credentials`.
 

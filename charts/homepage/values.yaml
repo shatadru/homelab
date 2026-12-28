@@ -169,7 +169,7 @@ app-template:
               tab: Media
               icon: mdi-play-circle-outline
               style: row
-              columns: 2
+              columns: 3
             Downloads:
               tab: Media
               icon: mdi-download-outline
@@ -180,9 +180,9 @@ app-template:
               icon: mdi-apps
               style: row
               columns: 2
-            Observability:
+            Core:
               tab: Infra
-              icon: mdi-chart-line
+              icon: mdi-server-network
               style: row
               columns: 2
             Platform:
@@ -242,58 +242,112 @@ app-template:
                     href: https://login.tailscale.com/admin/machines
         services.yaml: |
           # ------------------------------------------------------------- Overview
+          # Each card links to the Grafana dashboard or alert view behind it.
           - Health:
               - Cluster:
                   icon: k3s.png
-                  href: https://grafana.home.shatadru.in
-                  description: Pods, workloads and volumes
+                  href: https://grafana.home.shatadru.in/d/efa86fd1d0c121a26444b636a3f509a8
+                  description: Capacity and what is scheduled
+                  widgets:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: Nodes ready
+                          query: sum(kube_node_status_condition{condition="Ready",status="true"})
+                        - label: Namespaces
+                          query: count(kube_namespace_status_phase{phase="Active"} == 1)
+                        - label: Deployments
+                          query: count(kube_deployment_created)
+                        - label: Pods running
+                          query: sum(kube_pod_status_phase{phase="Running"})
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: CPU requested
+                          query: round(100 * sum(kube_pod_container_resource_requests{resource="cpu"} * on(namespace,pod) group_left kube_pod_status_phase{phase="Running"}) / sum(kube_node_status_allocatable{resource="cpu"}))
+                          format: {type: text, suffix: " %"}
+                        - label: Memory requested
+                          query: round(100 * sum(kube_pod_container_resource_requests{resource="memory"} * on(namespace,pod) group_left kube_pod_status_phase{phase="Running"}) / sum(kube_node_status_allocatable{resource="memory"}))
+                          format: {type: text, suffix: " %"}
+                        - label: CPU limits
+                          query: round(100 * sum(kube_pod_container_resource_limits{resource="cpu"} * on(namespace,pod) group_left kube_pod_status_phase{phase="Running"}) / sum(kube_node_status_allocatable{resource="cpu"}))
+                          format: {type: text, suffix: " %"}
+                        - label: No mem limit
+                          query: count((kube_pod_container_info * on(namespace,pod) group_left kube_pod_status_phase{phase="Running"}) == 1 unless on(namespace,pod,container) kube_pod_container_resource_limits{resource="memory"}) or vector(0)
+                      highlight:
+                        CPU requested:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 75}
+                        Memory requested:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 75}
+                        No mem limit:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
+              - Workloads:
+                  icon: mdi-cube-scan
+                  href: https://grafana.home.shatadru.in/d/a87fb0d919ec0ea5f6543124e16c42a5
+                  description: Pods that are not well
                   widgets:
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
                       refreshInterval: 30000
                       metrics:
-                        - label: Nodes ready
-                          query: sum(kube_node_status_condition{condition="Ready",status="true"})
-                        - label: Pods running
-                          query: sum(kube_pod_status_phase{phase="Running"})
                         - label: Unhealthy pods
                           query: sum(kube_pod_status_phase{phase=~"Pending|Failed|Unknown"}) or vector(0)
-                        - label: Restarts 1h
-                          query: round(sum(increase(kube_pod_container_status_restarts_total[1h])))
+                        - label: Crash loops
+                          query: count(kube_pod_container_status_waiting_reason{reason="CrashLoopBackOff"}) or vector(0)
+                        - label: Pull errors
+                          query: count(kube_pod_container_status_waiting_reason{reason=~"ImagePullBackOff|ErrImagePull"}) or vector(0)
+                        - label: Deploys down
+                          query: count(kube_deployment_status_replicas_unavailable > 0) or vector(0)
                       highlight:
                         Unhealthy pods:
                           numeric:
                             - {level: danger, when: gt, value: 0}
                             - {level: good, when: eq, value: 0}
-                        Restarts 1h:
+                        Crash loops:
                           numeric:
-                            - {level: warn, when: gt, value: 5}
-                    - type: prometheusmetric
-                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
-                      refreshInterval: 30000
-                      metrics:
-                        - label: Waiting
-                          query: count(kube_pod_container_status_waiting == 1) or vector(0)
-                        - label: Deploys down
-                          query: sum(kube_deployment_status_replicas_unavailable) or vector(0)
-                        - label: Failed jobs
-                          query: count(kube_job_status_failed > 0) or vector(0)
-                        - label: Bound PVCs
-                          query: count(kube_persistentvolumeclaim_status_phase{phase="Bound"} == 1)
-                      highlight:
-                        Waiting:
+                            - {level: danger, when: gt, value: 0}
+                        Pull errors:
                           numeric:
                             - {level: danger, when: gt, value: 0}
                         Deploys down:
                           numeric:
                             - {level: danger, when: gt, value: 0}
-                        Failed jobs:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: Restarts 1h
+                          query: round(sum(increase(kube_pod_container_status_restarts_total[1h])))
+                        - label: OOM kills
+                          query: count(kube_pod_container_status_last_terminated_reason{reason="OOMKilled"}) or vector(0)
+                        - label: CPU throttled
+                          query: count(sum by (namespace,pod,container) (rate(container_cpu_cfs_throttled_periods_total{container!=""}[5m])) / sum by (namespace,pod,container) (rate(container_cpu_cfs_periods_total{container!=""}[5m])) > 0.25) or vector(0)
+                        - label: Pending PVCs
+                          query: count(kube_persistentvolumeclaim_status_phase{phase="Pending"} == 1) or vector(0)
+                      highlight:
+                        Restarts 1h:
+                          numeric:
+                            - {level: warn, when: gt, value: 5}
+                        OOM kills:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
+                        CPU throttled:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
+                        Pending PVCs:
                           numeric:
                             - {level: warn, when: gt, value: 0}
               - Node:
                   icon: mdi-server
-                  href: https://grafana.home.shatadru.in
-                  description: CPU, memory, heat and uptime
+                  href: https://grafana.home.shatadru.in/d/7d57716318ee0dddbac5a7f451fb7753
+                  description: Load, pressure and heat
                   widgets:
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
@@ -305,14 +359,18 @@ app-template:
                         - label: Memory
                           query: round(100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)))
                           format: {type: text, suffix: " %"}
-                        - label: Load 5m
-                          query: round(node_load5, 0.1)
+                        - label: Swap
+                          query: round(100 * (1 - sum(node_memory_SwapFree_bytes) / sum(node_memory_SwapTotal_bytes)))
+                          format: {type: text, suffix: " %"}
+                        - label: Load 15m
+                          query: round(max(node_load15), 0.1)
                       highlight:
                         CPU:
                           numeric:
                             - {level: warn, when: gte, value: 80}
                         Memory:
                           numeric:
+                            - {level: danger, when: gte, value: 92}
                             - {level: warn, when: gte, value: 85}
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
@@ -321,6 +379,12 @@ app-template:
                         - label: Hottest
                           query: round(max(node_hwmon_temp_celsius))
                           format: {type: text, suffix: " °C"}
+                        - label: CPU stall
+                          query: round(100 * max(rate(node_pressure_cpu_waiting_seconds_total[5m])))
+                          format: {type: text, suffix: " %"}
+                        - label: IO stall
+                          query: round(100 * max(rate(node_pressure_io_waiting_seconds_total[5m])))
+                          format: {type: text, suffix: " %"}
                         - label: Uptime
                           query: time() - max(node_boot_time_seconds)
                           format: {type: duration}
@@ -329,10 +393,17 @@ app-template:
                           numeric:
                             - {level: danger, when: gte, value: 95}
                             - {level: warn, when: gte, value: 85}
-              - Storage and network:
+                        CPU stall:
+                          numeric:
+                            - {level: warn, when: gte, value: 20}
+                        IO stall:
+                          numeric:
+                            - {level: warn, when: gte, value: 20}
+              # Links to the NAS web UI; its address lives in the Secret.
+              - Storage:
                   icon: mdi-nas
-                  href: https://grafana.home.shatadru.in
-                  description: NAS, local disk and LAN traffic
+                  href: '{{HOMEPAGE_VAR_NAS_URL}}'
+                  description: NAS, local disk and volumes
                   widgets:
                     # The media, photo and document shares sit on one NAS volume.
                     - type: prometheusmetric
@@ -345,63 +416,116 @@ app-template:
                         - label: NAS free
                           query: max(kubelet_volume_stats_available_bytes{persistentvolumeclaim="arr-media"})
                           format: {type: bytes}
-                        - label: Root disk
-                          query: round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}))
-                          format: {type: text, suffix: " %"}
+                        - label: NAS link
+                          query: sum(rate(node_network_receive_bytes_total{device="enp4s0"}[2m]) + rate(node_network_transmit_bytes_total{device="enp4s0"}[2m])) * 8
+                          format: {type: bitrate}
                       highlight:
                         NAS used:
                           numeric:
                             - {level: danger, when: gte, value: 90}
                             - {level: warn, when: gte, value: 80}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: Root disk
+                          query: round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}))
+                          format: {type: text, suffix: " %"}
+                        - label: Fullest PVC
+                          query: round(max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)
+                          format: {type: text, suffix: " %"}
+                        - label: Disk busy
+                          query: round(100 * max(rate(node_disk_io_time_seconds_total[5m])))
+                          format: {type: text, suffix: " %"}
+                      highlight:
                         Root disk:
                           numeric:
                             - {level: danger, when: gte, value: 90}
                             - {level: warn, when: gte, value: 80}
+                        Fullest PVC:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 80}
+              - Network:
+                  icon: mdi-lan
+                  href: https://grafana.home.shatadru.in/d/ff635a025bcfea7bc3dd4f508990a3e9
+                  description: LAN, pods and connections
+                  widgets:
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
                       refreshInterval: 15000
                       metrics:
                         - label: LAN in
-                          query: sum(rate(node_network_receive_bytes_total{device=~"en.*"}[2m])) * 8
+                          query: sum(rate(node_network_receive_bytes_total{device="enp3s0"}[2m])) * 8
                           format: {type: bitrate}
                         - label: LAN out
-                          query: sum(rate(node_network_transmit_bytes_total{device=~"en.*"}[2m])) * 8
+                          query: sum(rate(node_network_transmit_bytes_total{device="enp3s0"}[2m])) * 8
                           format: {type: bitrate}
-                        - label: Fullest PVC
-                          query: round(max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)
+                        - label: Pod traffic
+                          query: sum(rate(container_network_receive_bytes_total[2m]) + rate(container_network_transmit_bytes_total[2m])) * 8
+                          format: {type: bitrate}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: TCP open
+                          query: sum(node_netstat_Tcp_CurrEstab)
+                        - label: Conntrack
+                          query: round(100 * max(node_nf_conntrack_entries / node_nf_conntrack_entries_limit))
                           format: {type: text, suffix: " %"}
+                        - label: NIC errors
+                          query: round(sum(increase(node_network_receive_errs_total{device=~"en.*"}[1h]) + increase(node_network_transmit_errs_total{device=~"en.*"}[1h])))
                       highlight:
-                        Fullest PVC:
+                        Conntrack:
                           numeric:
-                            - {level: danger, when: gte, value: 90}
-                            - {level: warn, when: gte, value: 80}
+                            - {level: warn, when: gte, value: 75}
+                        NIC errors:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
               - Alerts:
                   icon: alertmanager.png
-                  href: https://alertmanager.home.shatadru.in
-                  description: Also sent to Slack
+                  href: https://alertmanager.home.shatadru.in/#/alerts
+                  description: Firing alerts go to Slack
                   namespace: monitoring
                   app: alertmanager
-                  widget:
-                    type: prometheusmetric
-                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
-                    refreshInterval: 30000
-                    metrics:
-                      - label: Critical
-                        query: count(ALERTS{alertstate="firing",severity="critical"}) or vector(0)
-                      - label: Warning
-                        query: count(ALERTS{alertstate="firing",severity="warning"}) or vector(0)
-                      - label: Pending
-                        query: count(ALERTS{alertstate="pending"}) or vector(0)
-                      - label: Silenced
-                        query: sum(alertmanager_alerts{state="suppressed"}) or vector(0)
-                    highlight:
-                      Critical:
-                        numeric:
-                          - {level: danger, when: gt, value: 0}
-                          - {level: good, when: eq, value: 0}
-                      Warning:
-                        numeric:
-                          - {level: warn, when: gt, value: 0}
+                  widgets:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 30000
+                      metrics:
+                        - label: Critical
+                          query: count(ALERTS{alertstate="firing",severity="critical"}) or vector(0)
+                        - label: Warning
+                          query: count(ALERTS{alertstate="firing",severity="warning"}) or vector(0)
+                        - label: Pending
+                          query: count(ALERTS{alertstate="pending"}) or vector(0)
+                        - label: Silenced
+                          query: sum(alertmanager_alerts{state="suppressed"}) or vector(0)
+                      highlight:
+                        Critical:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                            - {level: good, when: eq, value: 0}
+                        Warning:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: Targets down
+                          query: count(up == 0) or vector(0)
+                        - label: Sent 24h
+                          query: round(sum(increase(alertmanager_notifications_total{integration="slack"}[24h])))
+                        - label: Send fails 24h
+                          query: round(sum(increase(alertmanager_notifications_failed_total{integration="slack"}[24h])))
+                      highlight:
+                        Targets down:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                        Send fails 24h:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
               - Argo CD:
                   icon: argo-cd.png
                   href: https://argocd.home.shatadru.in
@@ -434,6 +558,29 @@ app-template:
                       down:
                         numeric:
                           - {level: danger, when: gt, value: 0}
+              - Jobs and backups:
+                  icon: mdi-backup-restore
+                  href: https://prometheus.home.shatadru.in/alerts?search=Job
+                  description: Scheduled jobs and their alerts
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 60000
+                    metrics:
+                      - label: Paperless backup
+                        query: time() - max(kube_cronjob_status_last_successful_time{cronjob="paperless-ngx-backup"})
+                        format: {type: duration}
+                      - label: Settings sync
+                        query: time() - max(kube_cronjob_status_last_successful_time{cronjob="app-settings"})
+                        format: {type: duration}
+                      - label: Failed jobs
+                        query: count(kube_job_status_failed > 0) or vector(0)
+                      - label: CronJobs
+                        query: count(kube_cronjob_info)
+                    highlight:
+                      Failed jobs:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
           # ---------------------------------------------------------------- Media
           - Media:
               - Jellyfin:
@@ -449,6 +596,8 @@ app-template:
                     version: 2
                     enableBlocks: true
                     enableNowPlaying: true
+                    enableUser: true
+                    showEpisodeNumber: true
                     fields: [movies, series, episodes]
               - Seerr:
                   icon: jellyseerr.png
@@ -465,6 +614,24 @@ app-template:
                       pending:
                         numeric:
                           - {level: warn, when: gt, value: 0}
+              - Upcoming:
+                  icon: mdi-calendar-month
+                  href: https://sonarr.home.shatadru.in/calendar
+                  description: New episodes and movie releases
+                  widget:
+                    type: calendar
+                    view: agenda
+                    maxEvents: 8
+                    showTime: true
+                    integrations:
+                      - type: sonarr
+                        service_group: Downloads
+                        service_name: Sonarr
+                        baseUrl: https://sonarr.home.shatadru.in
+                      - type: radarr
+                        service_group: Downloads
+                        service_name: Radarr
+                        baseUrl: https://radarr.home.shatadru.in
           - Downloads:
               - qBittorrent:
                   icon: qbittorrent.png
@@ -477,6 +644,7 @@ app-template:
                     username: '{{HOMEPAGE_VAR_QBIT_USERNAME}}'
                     password: '{{HOMEPAGE_VAR_QBIT_PASSWORD}}'
                     fields: [leech, download, upload]
+                    enableLeechProgress: true
               - Sonarr:
                   icon: sonarr.png
                   href: https://sonarr.home.shatadru.in
@@ -564,11 +732,92 @@ app-template:
                     key: '{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}'
                     fields: [total, inbox]
           # ---------------------------------------------------------------- Infra
-          - Observability:
+          - Core:
+              - Kubernetes API:
+                  icon: kubernetes.png
+                  href: https://grafana.home.shatadru.in/d/09ec8aa1e996d6ffcd6817bbaff4db1b
+                  description: K3s API server and kubelet
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 30000
+                    metrics:
+                      - label: Requests
+                        query: sum(rate(apiserver_request_total[5m]))
+                        format: {type: number, suffix: " /s", options: {maximumFractionDigits: 1}}
+                      - label: Errors
+                        query: round(100 * sum(rate(apiserver_request_total{code=~"5.."}[5m])) / sum(rate(apiserver_request_total[5m])), 0.01)
+                        format: {type: text, suffix: " %"}
+                      - label: p99 latency
+                        query: histogram_quantile(0.99, sum by (le) (rate(apiserver_request_duration_seconds_bucket{verb!~"WATCH|CONNECT|LIST"}[5m])))
+                        format: {type: number, scale: 1000, suffix: " ms", options: {maximumFractionDigits: 0}}
+                      - label: Kubelet pods
+                        query: sum(kubelet_running_pods)
+                    highlight:
+                      Errors:
+                        numeric:
+                          - {level: warn, when: gt, value: 1}
+              - CoreDNS:
+                  icon: coredns.png
+                  href: https://grafana.home.shatadru.in/d/vkQ0UHxik
+                  description: Cluster DNS (K3s)
+                  namespace: kube-system
+                  app: coredns
+                  podSelector: k8s-app=kube-dns
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 30000
+                    metrics:
+                      - label: Queries
+                        query: sum(rate(coredns_dns_requests_total[5m]))
+                        format: {type: number, suffix: " /s", options: {maximumFractionDigits: 1}}
+                      - label: SERVFAIL
+                        query: round(100 * sum(rate(coredns_dns_responses_total{rcode="SERVFAIL"}[5m])) / sum(rate(coredns_dns_responses_total[5m])), 0.1)
+                        format: {type: text, suffix: " %"}
+                      - label: NXDOMAIN
+                        query: round(100 * sum(rate(coredns_dns_responses_total{rcode="NXDOMAIN"}[5m])) / sum(rate(coredns_dns_responses_total[5m])))
+                        format: {type: text, suffix: " %"}
+                      - label: Cache hits
+                        query: round(100 * sum(rate(coredns_cache_hits_total[5m])) / (sum(rate(coredns_cache_hits_total[5m])) + sum(rate(coredns_cache_misses_total[5m]))))
+                        format: {type: text, suffix: " %"}
+                    highlight:
+                      SERVFAIL:
+                        numeric:
+                          - {level: warn, when: gt, value: 1}
+              - Prometheus:
+                  icon: prometheus.png
+                  href: https://prometheus.home.shatadru.in/targets
+                  description: Scrape targets and storage
+                  namespace: monitoring
+                  app: prometheus
+                  widgets:
+                    - type: prometheus
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      highlight:
+                        targets_down:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: Series
+                          query: sum(prometheus_tsdb_head_series)
+                          format: {type: number}
+                        - label: Samples
+                          query: sum(rate(prometheus_tsdb_head_samples_appended_total[5m]))
+                          format: {type: number, suffix: " /s", options: {maximumFractionDigits: 0}}
+                        - label: TSDB size
+                          query: sum(prometheus_tsdb_storage_blocks_bytes)
+                          format: {type: bytes}
+                        - label: Retention
+                          query: max(prometheus_tsdb_retention_limit_seconds)
+                          format: {type: duration}
               - Grafana:
                   icon: grafana.png
-                  href: https://grafana.home.shatadru.in
-                  description: Dashboards
+                  href: https://grafana.home.shatadru.in/dashboards
+                  description: All dashboards
                   namespace: monitoring
                   app: grafana
                   widget:
@@ -578,21 +827,6 @@ app-template:
                     username: '{{HOMEPAGE_VAR_GRAFANA_USERNAME}}'
                     password: '{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}'
                     fields: [dashboards, datasources, alertstriggered]
-              - Prometheus:
-                  icon: prometheus.png
-                  href: https://prometheus.home.shatadru.in
-                  description: Metrics
-                  namespace: monitoring
-                  app: prometheus
-                  widget:
-                    type: prometheus
-                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
-                    highlight:
-                      targets_down:
-                        numeric:
-                          - {level: danger, when: gt, value: 0}
-          # Each tile opens its Argo CD app; the dot is its pod health, and a click
-          # on the dot shows CPU and memory.
           - Platform:
               - Cilium:
                   icon: cilium.png
@@ -651,23 +885,23 @@ app-template:
                   namespace: tailscale
                   app: tailscale
                   podSelector: ""
+              - Monitoring stack:
+                  icon: sh-prometheus.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/monitoring-stack
+                  description: Prometheus, Grafana, Alertmanager
+                  namespace: monitoring
+                  app: monitoring-stack
+                  podSelector: ""
               - Homepage:
                   icon: homepage.png
                   href: https://argocd.home.shatadru.in/applications/argocd/homepage
                   description: This dashboard
                   namespace: homepage
                   app: homepage
-              # Bundled with K3s, so not in Argo CD: link to their Grafana dashboards.
-              - CoreDNS:
-                  icon: coredns.png
-                  href: https://grafana.home.shatadru.in/dashboards?query=CoreDNS
-                  description: Cluster DNS (K3s)
-                  namespace: kube-system
-                  app: coredns
-                  podSelector: k8s-app=kube-dns
+              # Bundled with K3s, so not in Argo CD: link to its Grafana dashboard.
               - Metrics server:
                   icon: mdi-gauge
-                  href: https://grafana.home.shatadru.in/dashboards?query=Compute
+                  href: https://grafana.home.shatadru.in/d/200ac8fdbfbb74b39aff88118e4d1c2c
                   description: Pod metrics (K3s)
                   namespace: kube-system
                   app: metrics-server
