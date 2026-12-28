@@ -76,7 +76,7 @@ kube-arr:
       existingClaim: arr-radarr-config
     image:
       repository: lscr.io/linuxserver/radarr
-      tag: version-6.4.4.10685
+      tag: version-7.1.2.11103
   bazarr:
     enabled: true
     config:
