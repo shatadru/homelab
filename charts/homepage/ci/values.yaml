@@ -1,0 +1,5 @@
+# Kind has no LAN ingress VIP, and no homepage-widgets Secret (optional).
+app-template:
+  ingress:
+    homepage:
+      enabled: false

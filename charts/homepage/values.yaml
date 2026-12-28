@@ -1,0 +1,589 @@
+# Homepage (https://gethomepage.dev) on bjw-s app-template. The dashboard is
+# configMaps.homepage below. Widget keys come from the out-of-band Secret
+# homepage-widgets, filled by scripts/homepage-bootstrap.sh.
+app-template:
+  global:
+    nameOverride: homepage
+    fullnameOverride: homepage
+    # Homepage fills {{HOMEPAGE_VAR_*}} itself, so Helm must not template
+    # the dashboard.
+    templateEvaluation:
+      excludePaths:
+        - [configMaps, homepage, data]
+
+  defaultPodOptions:
+    automountServiceAccountToken: true
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+  serviceAccount:
+    homepage: {}
+
+  # Read-only access for the cluster widget and per-service pod status.
+  # Service discovery from Ingresses is off, so no Ingress access is needed.
+  rbac:
+    roles:
+      homepage:
+        type: ClusterRole
+        rules:
+          - apiGroups: [""]
+            resources: [namespaces, pods, nodes]
+            verbs: [get, list]
+          - apiGroups: [metrics.k8s.io]
+            resources: [nodes, pods]
+            verbs: [get, list]
+    bindings:
+      homepage:
+        type: ClusterRoleBinding
+        roleRef:
+          identifier: homepage
+        subjects:
+          - identifier: homepage
+
+  controllers:
+    homepage:
+      serviceAccount:
+        identifier: homepage
+      containers:
+        app:
+          image:
+            repository: ghcr.io/gethomepage/homepage
+            tag: v2.11.0
+          env:
+            - name: MY_POD_IP
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            # The pod IP entry lets the kubelet probes pass the host check.
+            - name: HOMEPAGE_ALLOWED_HOSTS
+              value: "$(MY_POD_IP):3000,home.shatadru.in"
+            # Config is a read-only ConfigMap; log to stdout only.
+            - name: LOG_TARGETS
+              value: stdout
+          envFrom:
+            - secretRef:
+                name: homepage-widgets
+                # Not in Git; without it the widgets show errors.
+                optional: true
+          probes:
+            liveness: &probe
+              enabled: true
+              custom: true
+              spec:
+                httpGet:
+                  path: /api/healthcheck
+                  port: 3000
+                periodSeconds: 15
+            readiness: *probe
+          # Measured 2026-12-28 with every widget loading: 25-40m CPU, ~110Mi.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+  service:
+    homepage:
+      controller: homepage
+      ports:
+        http:
+          port: 3000
+
+  # LAN only, like the other UIs. No secretName: Traefik serves the wildcard
+  # default certificate.
+  ingress:
+    homepage:
+      className: traefik
+      hosts:
+        - host: home.shatadru.in
+          paths:
+            - path: /
+              service:
+                identifier: homepage
+                port: http
+      tls:
+        - hosts:
+            - home.shatadru.in
+
+  # The whole ConfigMap is /app/config. Services and widgets reload live;
+  # the ConfigMap checksum rolls the pod for settings changes.
+  persistence:
+    config:
+      type: configMap
+      identifier: homepage
+      globalMounts:
+        - path: /app/config
+          readOnly: true
+    tmp:
+      type: emptyDir
+      globalMounts:
+        - path: /tmp
+
+  # The dashboard. {{HOMEPAGE_VAR_*}} placeholders come from the
+  # homepage-widgets Secret; values must not contain a single quote.
+  configMaps:
+    homepage:
+      data:
+        kubernetes.yaml: |
+          mode: cluster
+          ingress: false
+        settings.yaml: |
+          title: Homelab
+          theme: dark
+          color: slate
+          headerStyle: clean
+          statusStyle: dot
+          iconStyle: theme
+          useEqualHeights: true
+          hideVersion: true
+          # Renovate updates the image; no calls to GitHub from the dashboard.
+          disableUpdateCheck: true
+          disableIndexing: true
+          quicklaunch:
+            searchDescriptions: true
+            provider: duckduckgo
+          layout:
+            Media:
+              tab: Media
+              icon: mdi-play-circle-outline
+              style: row
+              columns: 3
+            Downloads:
+              tab: Media
+              icon: mdi-download-outline
+              style: row
+              columns: 3
+            Apps:
+              tab: Workload
+              icon: mdi-apps
+              style: row
+              columns: 2
+            Kubernetes:
+              tab: Infra
+              icon: mdi-kubernetes
+              style: row
+              columns: 2
+            Components:
+              tab: Infra
+              icon: mdi-cube-outline
+              style: row
+              columns: 6
+            Observability:
+              tab: Infra
+              icon: mdi-chart-line
+              style: row
+              columns: 3
+            Links:
+              tab: Infra
+              icon: mdi-link-variant
+        widgets.yaml: |
+          - kubernetes:
+              cluster:
+                show: true
+                cpu: true
+                memory: true
+                showLabel: true
+                label: cluster
+              nodes:
+                show: true
+                cpu: true
+                memory: true
+                showLabel: true
+          - search:
+              provider: duckduckgo
+              target: _blank
+          - datetime:
+              text_size: l
+              format:
+                dateStyle: medium
+                timeStyle: short
+        bookmarks.yaml: |
+          - Links:
+              - Repository:
+                  - icon: si-github
+                    href: https://github.com/shatadru/homelab
+              - Pull requests:
+                  - icon: mdi-source-pull
+                    href: https://github.com/shatadru/homelab/pulls
+              - CI runs:
+                  - icon: si-githubactions
+                    href: https://github.com/shatadru/homelab/actions
+              - Cloudflare:
+                  - icon: si-cloudflare
+                    href: https://dash.cloudflare.com
+              - Tailscale:
+                  - icon: si-tailscale
+                    href: https://login.tailscale.com/admin/machines
+        services.yaml: |
+          # ---------------------------------------------------------------- Media
+          - Media:
+              - Jellyfin:
+                  icon: jellyfin.png
+                  href: https://jellyfin.home.shatadru.in
+                  description: Movies and shows
+                  namespace: jellyfin
+                  app: jellyfin
+                  widget:
+                    type: jellyfin
+                    url: http://jellyfin.jellyfin.svc.cluster.local:8096
+                    key: '{{HOMEPAGE_VAR_JELLYFIN_KEY}}'
+                    version: 2
+                    enableBlocks: true
+                    enableNowPlaying: true
+                    fields: [movies, series, episodes]
+              - Seerr:
+                  icon: jellyseerr.png
+                  href: https://seerr.home.shatadru.in
+                  description: Requests
+                  namespace: media
+                  app: seerr
+                  widget:
+                    type: seerr
+                    url: http://arr-seerr.media.svc.cluster.local:5055
+                    key: '{{HOMEPAGE_VAR_SEERR_KEY}}'
+                    fields: [pending, processing, available]
+                    highlight:
+                      pending:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
+          - Downloads:
+              - Sonarr:
+                  icon: sonarr.png
+                  href: https://sonarr.home.shatadru.in
+                  namespace: media
+                  app: sonarr
+                  widget:
+                    type: sonarr
+                    url: http://arr-sonarr.media.svc.cluster.local:8989
+                    key: '{{HOMEPAGE_VAR_SONARR_KEY}}'
+                    fields: [wanted, queued, series]
+              - Radarr:
+                  icon: radarr.png
+                  href: https://radarr.home.shatadru.in
+                  namespace: media
+                  app: radarr
+                  widget:
+                    type: radarr
+                    url: http://arr-radarr.media.svc.cluster.local:7878
+                    key: '{{HOMEPAGE_VAR_RADARR_KEY}}'
+                    fields: [wanted, missing, queued, movies]
+              - qBittorrent:
+                  icon: qbittorrent.png
+                  href: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                  description: Download VM
+                  siteMonitor: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                  widget:
+                    type: qbittorrent
+                    url: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                    username: '{{HOMEPAGE_VAR_QBIT_USERNAME}}'
+                    password: '{{HOMEPAGE_VAR_QBIT_PASSWORD}}'
+                    fields: [leech, seed, download, upload]
+              - Prowlarr:
+                  icon: prowlarr.png
+                  href: https://prowlarr.home.shatadru.in
+                  namespace: media
+                  app: prowlarr
+                  widget:
+                    type: prowlarr
+                    url: http://arr-prowlarr.media.svc.cluster.local:9696
+                    key: '{{HOMEPAGE_VAR_PROWLARR_KEY}}'
+              - Bazarr:
+                  icon: bazarr.png
+                  href: https://bazarr.home.shatadru.in
+                  description: Subtitles
+                  namespace: media
+                  app: bazarr
+                  widget:
+                    type: bazarr
+                    url: http://arr-bazarr.media.svc.cluster.local:6767
+                    key: '{{HOMEPAGE_VAR_BAZARR_KEY}}'
+              - Cleanuparr:
+                  icon: cleanuparr.png
+                  href: https://cleanuparr.home.shatadru.in
+                  description: Last 24 hours
+                  namespace: media
+                  app: cleanuparr
+                  widget:
+                    type: customapi
+                    url: http://arr-cleanuparr.media.svc.cluster.local:11011/api/v2/stats?hours=24
+                    refreshInterval: 300000
+                    headers:
+                      X-Api-Key: '{{HOMEPAGE_VAR_CLEANUPARR_KEY}}'
+                    mappings:
+                      - {field: removals.total, label: Removed, format: number}
+                      - {field: strikes.total, label: Strikes, format: number}
+                      - {field: searches.grabbed, label: Re-grabbed, format: number}
+                      - {field: jobs.failed, label: Failed runs, format: number}
+          # ------------------------------------------------------------- Workload
+          - Apps:
+              - Immich:
+                  icon: immich.png
+                  href: https://immich.home.shatadru.in
+                  description: Photos
+                  namespace: immich
+                  podSelector: ""
+                  widget:
+                    type: immich
+                    url: http://immich-server.immich.svc.cluster.local:2283
+                    key: '{{HOMEPAGE_VAR_IMMICH_KEY}}'
+                    version: 2
+                    fields: [users, photos, videos, storage]
+              - Paperless:
+                  icon: paperless-ngx.png
+                  href: https://paperless.home.shatadru.in
+                  description: Documents
+                  namespace: paperless-ngx
+                  podSelector: ""
+                  widget:
+                    type: paperlessngx
+                    url: http://paperless-ngx.paperless-ngx.svc.cluster.local
+                    key: '{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}'
+                    fields: [total, inbox]
+          # ---------------------------------------------------------------- Infra
+          - Kubernetes:
+              - Cluster health:
+                  icon: kubernetes.png
+                  href: https://grafana.home.shatadru.in
+                  description: Pods, workloads and alerts
+                  widgets:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 30000
+                      metrics:
+                        - label: Nodes ready
+                          query: sum(kube_node_status_condition{condition="Ready",status="true"})
+                        - label: Pods running
+                          query: sum(kube_pod_status_phase{phase="Running"})
+                        - label: Unhealthy pods
+                          query: sum(kube_pod_status_phase{phase=~"Pending|Failed|Unknown"}) or vector(0)
+                        - label: Restarts 1h
+                          query: round(sum(increase(kube_pod_container_status_restarts_total[1h])))
+                      highlight:
+                        Unhealthy pods:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                            - {level: good, when: eq, value: 0}
+                        Restarts 1h:
+                          numeric:
+                            - {level: warn, when: gt, value: 5}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 30000
+                      metrics:
+                        - label: Waiting
+                          query: count(kube_pod_container_status_waiting == 1) or vector(0)
+                        - label: Deploys down
+                          query: sum(kube_deployment_status_replicas_unavailable) or vector(0)
+                        - label: Failed jobs
+                          query: count(kube_job_status_failed > 0) or vector(0)
+                        - label: Bound PVCs
+                          query: count(kube_persistentvolumeclaim_status_phase{phase="Bound"} == 1)
+                      highlight:
+                        Waiting:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                        Deploys down:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
+                        Failed jobs:
+                          numeric:
+                            - {level: warn, when: gt, value: 0}
+              - Node:
+                  icon: mdi-server
+                  href: https://grafana.home.shatadru.in
+                  description: CPU, memory, disk, heat
+                  widgets:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 15000
+                      metrics:
+                        - label: CPU
+                          query: round(100 * (1 - avg(rate(node_cpu_seconds_total{mode="idle"}[5m]))))
+                          format: {type: text, suffix: " %"}
+                        - label: Memory
+                          query: round(100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)))
+                          format: {type: text, suffix: " %"}
+                        - label: Root disk
+                          query: round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}))
+                          format: {type: text, suffix: " %"}
+                        - label: Load 5m
+                          query: round(node_load5, 0.1)
+                      highlight:
+                        Root disk:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 80}
+                        Memory:
+                          numeric:
+                            - {level: warn, when: gte, value: 85}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 30000
+                      metrics:
+                        - label: Hottest
+                          query: round(max(node_hwmon_temp_celsius))
+                          format: {type: text, suffix: " °C"}
+                        - label: Fullest PVC
+                          query: round(max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)
+                          format: {type: text, suffix: " %"}
+                        - label: Uptime
+                          query: time() - max(node_boot_time_seconds)
+                          format: {type: duration}
+                      highlight:
+                        Hottest:
+                          numeric:
+                            - {level: danger, when: gte, value: 95}
+                            - {level: warn, when: gte, value: 85}
+                        Fullest PVC:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 80}
+              - Argo CD:
+                  icon: argo-cd.png
+                  href: https://argocd.home.shatadru.in
+                  description: GitOps
+                  namespace: argocd
+                  podSelector: app.kubernetes.io/instance=argo-cd
+                  widget:
+                    type: argocd
+                    url: http://argo-cd-argocd-server.argocd.svc.cluster.local
+                    key: '{{HOMEPAGE_VAR_ARGOCD_TOKEN}}'
+                    fields: [apps, outOfSync, healthy, degraded]
+                    highlight:
+                      outOfSync:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
+                      degraded:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
+              - Alertmanager:
+                  icon: alertmanager.png
+                  href: https://alertmanager.home.shatadru.in
+                  description: Firing alerts
+                  namespace: monitoring
+                  app: alertmanager
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 30000
+                    metrics:
+                      - label: Critical
+                        query: count(ALERTS{alertstate="firing",severity="critical"}) or vector(0)
+                      - label: Warning
+                        query: count(ALERTS{alertstate="firing",severity="warning"}) or vector(0)
+                      - label: Pending
+                        query: count(ALERTS{alertstate="pending"}) or vector(0)
+                      - label: Silenced
+                        query: sum(alertmanager_alerts{state="suppressed"}) or vector(0)
+                    highlight:
+                      Critical:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
+                          - {level: good, when: eq, value: 0}
+                      Warning:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
+          - Components:
+              - Cilium:
+                  icon: cilium.png
+                  namespace: kube-system
+                  app: cilium-agent
+              - CoreDNS:
+                  icon: coredns.png
+                  namespace: kube-system
+                  podSelector: k8s-app=kube-dns
+              - Traefik:
+                  icon: traefik.png
+                  namespace: traefik
+                  app: traefik
+              - MetalLB:
+                  icon: metallb.png
+                  namespace: metallb-system
+                  podSelector: ""
+              - cert-manager:
+                  icon: cert-manager.png
+                  namespace: cert-manager
+                  podSelector: ""
+              - CloudNativePG:
+                  icon: cloudnativepg.png
+                  namespace: cnpg-system
+                  podSelector: ""
+              - Local-path:
+                  icon: mdi-harddisk
+                  namespace: local-path-storage
+                  podSelector: ""
+              - NFS CSI:
+                  icon: mdi-nas
+                  namespace: nfs-csi
+                  podSelector: ""
+              - Metrics server:
+                  icon: mdi-gauge
+                  namespace: kube-system
+                  app: metrics-server
+              - GPU plugin:
+                  icon: mdi-expansion-card
+                  namespace: kube-system
+                  app: generic-device-plugin
+              - Tailscale:
+                  icon: tailscale.png
+                  namespace: tailscale
+                  podSelector: ""
+              - Homepage:
+                  icon: homepage.png
+                  namespace: homepage
+                  app: homepage
+          - Observability:
+              - Grafana:
+                  icon: grafana.png
+                  href: https://grafana.home.shatadru.in
+                  namespace: monitoring
+                  app: grafana
+                  widget:
+                    type: grafana
+                    version: 2
+                    url: http://monitoring-stack-grafana.monitoring.svc.cluster.local
+                    username: '{{HOMEPAGE_VAR_GRAFANA_USERNAME}}'
+                    password: '{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}'
+                    fields: [dashboards, datasources, totalalerts, alertstriggered]
+              - Prometheus:
+                  icon: prometheus.png
+                  href: https://prometheus.home.shatadru.in
+                  namespace: monitoring
+                  app: prometheus
+                  widget:
+                    type: prometheus
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    highlight:
+                      targets_down:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
+              - Gatus:
+                  icon: gatus.png
+                  href: https://gatus.home.shatadru.in
+                  description: Uptime checks
+                  namespace: gatus
+                  app: gatus
+                  widget:
+                    type: gatus
+                    url: http://gatus.gatus.svc.cluster.local
+                    highlight:
+                      down:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
+        docker.yaml: ""
+        proxmox.yaml: ""
+        custom.css: ""
+        custom.js: ""

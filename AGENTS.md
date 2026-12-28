@@ -12,7 +12,7 @@ homelab/
 ├── ansible/       # Future host bootstrap (NOT complete yet / unused)
 ├── apps/          # Argo CD Application manifests  (app-of-apps split between infra and workloads)
 │   ├── infra/     #   Shared platform: cilium, traefik, metallb, cert-manager, cnpg, monitoring...
-│   └── workloads/ #   User services: immich, paperless-ngx, homarr, opencloud, jellyfin, arr, labforge
+│   └── workloads/ #   User services: immich, paperless-ngx, homepage, homarr, opencloud, jellyfin, arr, labforge
 ├── bootstrap/     # One-time K3s + Argo CD install (argocd/, k3s/)
 ├── charts/        # Helm "wrapper" charts — what Argo actually deploys for most apps
 ├── clusters/      # Root app-of-apps entry points (production/{infra,workloads}.yaml)
@@ -63,7 +63,8 @@ cluster.
 | --- | --- | --- | --- |
 | immich | `charts/immich` | `immich` | Photos. CNPG + static NFS library volume |
 | paperless-ngx | `charts/paperless-ngx` | `paperless-ngx` | Documents. CNPG + nas-nfs |
-| homarr | `charts/homarr` | `homarr` | Dashboard. sqlite on local-path |
+| homarr | `charts/homarr` | `homarr` | Dashboard (paused). sqlite on local-path |
+| homepage | `charts/homepage` | `homepage` | Dashboard at `home.shatadru.in` on bjw-s app-template. Config in Git, cluster and app widgets |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
 | jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
 | arr | `charts/arr` | `media` | Prowlarr, Sonarr, Radarr, Bazarr, Seerr, Configarr. External qBittorrent VM |

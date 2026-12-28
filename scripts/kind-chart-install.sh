@@ -38,6 +38,7 @@ CHARTS=(
   "traefik|traefik|traefik"
   "gatus|gatus|gatus"
   "argocd|argo-cd|argocd"
+  "homepage|homepage|homepage"
 )
 
 need_bin() {
