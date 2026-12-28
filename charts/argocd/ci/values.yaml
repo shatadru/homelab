@@ -1,4 +1,5 @@
-# Kind install keeps Argo CD reachable in-cluster only.
+# Kind install keeps Argo CD reachable in-cluster only. The chart skips its
+# ServiceMonitors there because Kind has no Prometheus Operator CRDs.
 # No ClusterIssuer in this job, so skip the cert-manager Certificate.
 argo-cd:
   configs:
