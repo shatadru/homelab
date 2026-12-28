@@ -1,15 +1,8 @@
-# Shared media export for the arr apps, as a static PV instead of kube-arr's
-# inline `nfs:` volume, which cannot take mount options.
-#
-# /volume1/media and Jellyfin's /volume1/media/media are one filesystem on
-# the NAS, so the node's NFS client tries to reuse Jellyfin's superblock. On
-# this SELinux-enforcing node that fails with "mount.nfs: ... busy or already
-# mounted or sharecache fail" and dmesg "SELinux: mount invalid. Same
-# superblock, different security settings". `nosharecache` gives this mount
-# its own superblock, and the kernel also skips it when Jellyfin mounts later,
-# so either pod can start first.
-#
-# Deleting this PV or PVC never deletes data on the NAS (Retain, static NFS).
+# Shared media export as a static PV, because kube-arr's inline `nfs:`
+# volume takes no mount options. Jellyfin mounts a subdirectory of the same
+# filesystem; on this SELinux node the shared superblock makes the second
+# mount fail, so `nosharecache` gives each mount its own. Retain: deleting
+# the PV never deletes NAS data.
 apiVersion: v1
 kind: PersistentVolume
 metadata:

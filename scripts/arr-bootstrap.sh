@@ -1,16 +1,9 @@
 #!/usr/bin/env bash
 #
-# One-time bootstrap for the Arr stack.
+# One-time bootstrap for the arr stack; see docs/media-stack.md. Safe to
+# re-run. Prompts for the qBittorrent password if QBIT_PASSWORD is unset.
 #
-# The Servarr apps generate their own API keys on first start. This script
-# reads those keys from the running pods, creates the Kubernetes Secret that
-# Configarr consumes, sets qBittorrent's save paths, torrent management mode,
-# and categories, and connects Bazarr to Sonarr and Radarr with a language
-# profile and free subtitle providers.
-#
-# Run this after the Arr Argo application is Synced and the pods are Ready:
-#
-#   QBIT_HOST=<host> QBIT_USERNAME=admin QBIT_PASSWORD='...' ./scripts/arr-bootstrap.sh
+#   QBIT_HOST=<host> QBIT_USERNAME=<user> ./scripts/arr-bootstrap.sh
 #
 set -euo pipefail
 
@@ -59,7 +52,6 @@ kubectl create secret generic arr-qbit-credentials -n "$NAMESPACE" \
   --from-literal=QBIT_PASSWORD="$QBIT_PASSWORD" \
   --dry-run=client -o yaml | kubectl apply -f -
 
-# Configure qBittorrent so downloads land on the shared export.
 cookie="$(mktemp)"
 trap 'rm -f "$cookie"' EXIT
 # qBittorrent 5.x answers bad credentials with 401, so -f stops here.
@@ -68,18 +60,9 @@ curl -fsS -c "$cookie" \
   --data-urlencode "password=${QBIT_PASSWORD}" \
   "${QBIT_URL}/api/v2/auth/login" >/dev/null
 
-# Sonarr and Radarr add torrents with only a category. In qBittorrent's
-# default Manual torrent management mode the category save path is ignored
-# and files go to the default save path (~/Downloads on the VM), which the
-# arr pods cannot see. Automatic mode makes the category paths apply.
-#
-# Seeding stops at ratio 2 or after 14 days (20160 minutes), whichever comes
-# first. max_ratio_act 0 is "Stop" (1 would remove the torrent, 3 would also
-# delete its files); Sonarr and Radarr then remove stopped torrents they have
-# imported, and the library copies stay because imports are hardlinks.
-# UPnP is off: the VM sits behind the router's VPN, so it serves no purpose.
+# Sonarr and Radarr send only a category; Automatic mode applies its path.
 curl -fsS -b "$cookie" \
-  --data-urlencode 'json={"save_path":"/data/torrents","temp_path_enabled":true,"temp_path":"/data/torrents/incomplete","auto_tmm_enabled":true,"max_ratio_enabled":true,"max_ratio":2,"max_seeding_time_enabled":true,"max_seeding_time":20160,"max_ratio_act":0,"upnp":false}' \
+  --data-urlencode 'json={"save_path":"/data/torrents","temp_path_enabled":true,"temp_path":"/data/torrents/incomplete","auto_tmm_enabled":true,"upnp":false}' \
   "${QBIT_URL}/api/v2/app/setPreferences" >/dev/null
 
 # Create the categories, or fix their save path if they already exist.
@@ -104,20 +87,13 @@ kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/nul
 kubectl create job -n "$NAMESPACE" --from=cronjob/configarr configarr-manual
 
 # >>> bazarr-bootstrap >>>
-# Bazarr ships unconfigured: it points at 127.0.0.1 with empty API keys and has
-# no language profile or providers, so it does nothing. Configarr cannot manage
-# it, so drive Bazarr's own settings API (POST /api/system/settings), which
-# takes dash-separated form keys matching its nested config and returns 204.
-#
-# BAZARR_RUNNER exists so the tests can exercise this same code against a
-# throwaway container instead of the cluster pod.
+# Configarr cannot manage Bazarr, so use its settings API, which takes
+# dash-separated form keys. BAZARR_RUNNER lets tests target a container.
 BAZARR_RUNNER="${BAZARR_RUNNER:-kubectl exec -n ${NAMESPACE} deploy/arr-bazarr --}"
 BAZARR_URL="${BAZARR_URL:-http://localhost:6767}"
 BAZARR_LANGUAGE="${BAZARR_LANGUAGE:-en}"
 BAZARR_PROFILE_NAME="${BAZARR_PROFILE_NAME:-English}"
-# Providers that need no account at all. opensubtitlescom (the best general
-# provider) needs a free account: export BAZARR_OSCOM_USERNAME and
-# BAZARR_OSCOM_PASSWORD to add it.
+# No-account providers; BAZARR_OSCOM_USERNAME/PASSWORD add opensubtitlescom.
 BAZARR_PROVIDERS="${BAZARR_PROVIDERS:-embeddedsubtitles subf2m subtitlecat animetosho}"
 
 # shellcheck disable=SC2086
@@ -133,13 +109,11 @@ bazarr_get() {
   bazarr curl -sS -H "X-API-KEY: ${BAZARR_API_KEY}" "${BAZARR_URL}/api/$1"
 }
 
-# One profile with the requested language. profileId 1 is Bazarr's first free
-# id on a fresh install; re-running updates the same profile.
+# profileId 1 is the first free id, so re-runs update the same profile.
 profile_json="$(printf '[{"profileId":1,"name":"%s","cutoff":null,"items":[{"id":1,"language":"%s","hi":"False","forced":"False","audio_exclude":"False","audio_only_include":"False"}],"mustContain":[],"mustNotContain":[],"originalFormat":null,"tag":null}]' \
   "$BAZARR_PROFILE_NAME" "$BAZARR_LANGUAGE")"
 
 settings_args=(
-  # Sonarr / Radarr connections, using the keys read from the app pods.
   --data-urlencode "settings-sonarr-ip=arr-sonarr"
   --data-urlencode "settings-sonarr-port=8989"
   --data-urlencode "settings-sonarr-base_url=/"
@@ -150,10 +124,8 @@ settings_args=(
   --data-urlencode "settings-radarr-base_url=/"
   --data-urlencode "settings-radarr-ssl=false"
   --data-urlencode "settings-radarr-apikey=${RADARR_API_KEY}"
-  # Turn the integrations on (Bazarr keeps these as general.* toggles).
   --data-urlencode "settings-general-use_sonarr=true"
   --data-urlencode "settings-general-use_radarr=true"
-  # Language profile handling is separate from the settings map.
   --data-urlencode "languages-enabled=${BAZARR_LANGUAGE}"
   --data-urlencode "languages-profiles=${profile_json}"
 )
@@ -178,8 +150,7 @@ if [[ "$settings_code" != "204" ]]; then
   exit 1
 fi
 
-# Read it back, then wait for Bazarr to report the Sonarr/Radarr versions,
-# which only happens once the connections actually work.
+# Bazarr reports the Sonarr/Radarr versions only once it can reach them.
 bazarr_settings="$(bazarr_get system/settings)"
 for key in use_sonarr use_radarr; do
   if ! printf '%s' "$bazarr_settings" | grep -Eq "\"${key}\": ?true"; then

@@ -1,5 +1,5 @@
 [Unit]
-Description=qBittorrent-nox (isolated download service)
+Description=qBittorrent-nox
 Documentation=man:qbittorrent-nox(1)
 Wants=network-online.target
 After=network-online.target remote-fs.target

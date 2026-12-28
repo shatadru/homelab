@@ -1,9 +1,5 @@
-# FlareSolverr solves Cloudflare challenges for Prowlarr indexers that sit
-# behind one. Prowlarr reaches it at http://flaresolverr:8191/ (see the
-# indexer_proxies block in configarr-configmap.yaml).
-#
-# A proxy only applies to an indexer when their tags intersect, so an indexer
-# needs the same tag (`flaresolverr`) before this is used for it.
+# FlareSolverr, registered in Prowlarr by configarr-configmap.yaml. Used
+# only by indexers tagged `flaresolverr`. No Ingress on purpose.
 {{- if .Values.flaresolverr.enabled }}
 apiVersion: apps/v1
 kind: Deployment
@@ -27,9 +23,7 @@ spec:
         app.kubernetes.io/instance: arr
         app.kubernetes.io/part-of: arr
     spec:
-      # The image already runs as uid 1000 and starts Chrome with
-      # --no-sandbox --disable-dev-shm-usage, so no extra capabilities are
-      # needed.
+      # The image runs as uid 1000 and needs no extra capabilities.
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
@@ -74,8 +68,7 @@ spec:
               drop:
                 - ALL
           volumeMounts:
-            # Chrome is memory-hungry for shared memory; the image falls back
-            # to /tmp, but a small tmpfs avoids a class of Chrome crashes.
+            # A tmpfs for Chrome's shared memory avoids crashes.
             - name: dshm
               mountPath: /dev/shm
       volumes:

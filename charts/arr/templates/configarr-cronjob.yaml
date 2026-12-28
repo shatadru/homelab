@@ -16,12 +16,8 @@ spec:
         spec:
           restartPolicy: Never
           initContainers:
-            # Deep-merge the optional, out-of-band ConfigMap `configarr-local`
-            # over the config from Git. It holds settings that must not be
-            # committed (for example which Prowlarr indexers are used). Maps
-            # merge key by key; a list in the overlay replaces the same list
-            # from Git. Without the ConfigMap the result equals the Git config.
-            # See docs/media-stack.md.
+            # Merge the optional configarr-local ConfigMap over the Git
+            # config; see docs/media-stack.md.
             - name: merge-config
               image: "{{ .Values.configarr.mergeImage.repository }}:{{ .Values.configarr.mergeImage.tag }}"
               imagePullPolicy: IfNotPresent
@@ -59,8 +55,7 @@ spec:
               image: "{{ .Values.configarr.image.repository }}:{{ .Values.configarr.image.tag }}"
               imagePullPolicy: IfNotPresent
               env:
-                # Fail loudly on config mistakes (unknown templates, unknown
-                # keys) instead of warning and silently skipping them.
+                # Fail on unknown templates or keys instead of skipping them.
                 - name: CONFIGARR_ENFORCE_CONFIG_VALIDATION
                   value: "true"
               envFrom:
@@ -81,7 +76,7 @@ spec:
             - name: config-local
               configMap:
                 name: configarr-local
-                # Not in Git; created with kubectl. The job runs without it.
+                # Not in Git; the job runs without it.
                 optional: true
             - name: config
               emptyDir: {}

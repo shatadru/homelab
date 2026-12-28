@@ -1,6 +1,4 @@
-# Cleanuparr: removes stalled and failed downloads and searches again.
-# Not part of kube-arr, so the wrapper owns it, like Seerr. Settings live in
-# its own database; see docs/media-stack.md.
+# Cleanuparr; not part of kube-arr. Configured in its UI.
 {{- if .Values.cleanuparr.enabled }}
 {{- $cfg := (index .Values "kube-arr").appDefaults.config }}
 apiVersion: v1
@@ -13,7 +11,7 @@ metadata:
     app.kubernetes.io/instance: arr
     app.kubernetes.io/part-of: arr
   annotations:
-    # Same protection as the other app config volumes.
+    # Kept when the Application is deleted, like the other config PVCs.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:
