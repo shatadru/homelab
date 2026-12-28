@@ -16,7 +16,6 @@ repository.
 | `paperless-db-credentials` | `paperless-ngx` | Paperless + Paperless CNPG role | `username`, `password` |
 | `opencloud-admin-credentials` | `opencloud` | OpenCloud | `adminPassword` |
 | `collabora-admin-credentials` | `opencloud` | Collabora | `username`, `password` |
-| `db-encryption` | `homarr` | Homarr | `db-encryption-key` |
 | `arr-api-keys` | `media` | Configarr, app-settings job | `SONARR_API_KEY`, `RADARR_API_KEY`, `PROWLARR_API_KEY`, `BAZARR_API_KEY`, `CLEANUPARR_API_KEY` |
 | `jellyfin-api-key` | `media` | app-settings job | `JELLYFIN_API_KEY` |
 | `arr-qbit-credentials` | `media` | Configarr | `QBIT_HOST`, `QBIT_USERNAME`, `QBIT_PASSWORD` |
@@ -28,7 +27,7 @@ repository.
 
 The two database secrets must be type `kubernetes.io/basic-auth`. Set
 `username` to the role (`immich` or `paperless`). The app charts read the
-`password` key. Homarr's key can be created with `openssl rand -hex 32`.
+`password` key.
 `webhook-url` is a Slack incoming webhook URL; it decides the channel.
 The Cloudflare token needs **Zone → DNS → Edit** and **Zone → Zone → Read**,
 limited to the `shatadru.in` zone.
@@ -95,7 +94,7 @@ flowchart TB
 
 | Storage | How it is provided | Typical use |
 | --- | --- | --- |
-| `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Homarr, Paperless Valkey, Jellyfin config/cache, Arr config |
+| `local-path` | Node disk at `/var/lib/rancher/k3s/storage`, reclaim Delete | Postgres, Paperless Valkey, Jellyfin config/cache, Arr config |
 | `nas-nfs` | nfs-csi to `/volume1/k8s`, reclaim Retain, mode 0755 | Paperless media, OpenCloud data |
 | Static media export | NFS to `/volume1/media`: inline volume for Jellyfin, static PV `arr-media-pv` (nosharecache) for Arr | Jellyfin media; Arr stack and qBittorrent VM share it |
 | Static Immich PV | NFS to `/volume1/IMMICH`, reclaim Retain | Large photo library (9Ti claim) |
