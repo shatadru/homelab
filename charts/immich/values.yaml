@@ -8,6 +8,8 @@ immich:
             tag: v4.0.1
 
   immich:
+    metrics:
+      enabled: true
     persistence:
       library:
         existingClaim: immich-library
