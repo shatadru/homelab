@@ -38,7 +38,7 @@ The Kind job installs a small, high signal set:
 Kind's node image already installs a default StorageClass named `standard`
 (local-path provisioner). This repository's class is named `local-path`, and that
 wrapper is not installed in CI, so a PVC that asks for `local-path` will not
-bind there. Homarr and heavier workloads stay on `helm template` checks plus
+bind there. Heavier workloads stay on `helm template` checks plus
 the real cluster. Every chart still goes through `tox -e helm-charts`.
 
 CI overlays live in `charts/<name>/ci/values.yaml`. They are merged on top of

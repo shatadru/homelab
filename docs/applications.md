@@ -26,7 +26,6 @@ Two groups: infrastructure (shared platform) and workloads (services you use).
 | --- | --- | --- | --- |
 | immich | `charts/immich` | `immich` | Photos. CNPG + NFS library volume |
 | paperless-ngx | `charts/paperless-ngx` | `paperless-ngx` | Documents. CNPG + nas-nfs |
-| homarr | `charts/homarr` | `homarr` | Dashboard (paused). sqlite on local-path |
 | homepage | `charts/homepage` | `homepage` | Dashboard at `home.shatadru.in` on bjw-s app-template. Config in Git, cluster and app widgets |
 | opencloud | `charts/opencloud` | `opencloud` | Files. nas-nfs data, local-path state |
 | jellyfin | `charts/jellyfin` | `jellyfin` | Media server. Official chart, local-path config/cache, shared `/volume1/media` |
