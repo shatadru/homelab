@@ -149,13 +149,12 @@ qBittorrent settings through its Web API:
 
 Other expectations:
 
-- Web UI on `http://100.120.81.20:8080`, LAN/Tailscale only
-- no port forwarding
+- Web UI on port 8080, not exposed publicly
 - runs as `cloud-user` (uid 1000, same as the arr apps' `PUID`) from
   `qbittorrent-nox.service`, which waits for the `/data` mount
 
-The service and fstab sample are in `vm/qbittorrent/`. Configarr connects to
-qBittorrent at `100.120.81.20:8080`.
+The service and fstab sample are in `vm/qbittorrent/`. Configarr and the
+bootstrap script read the host from `QBIT_HOST` in `arr-qbit-credentials`.
 
 ## FlareSolverr
 

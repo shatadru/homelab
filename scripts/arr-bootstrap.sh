@@ -10,12 +10,13 @@
 #
 # Run this after the Arr Argo application is Synced and the pods are Ready:
 #
-#   QBIT_USERNAME=admin QBIT_PASSWORD='...' ./scripts/arr-bootstrap.sh
+#   QBIT_HOST=<host> QBIT_USERNAME=admin QBIT_PASSWORD='...' ./scripts/arr-bootstrap.sh
 #
 set -euo pipefail
 
 NAMESPACE="${NAMESPACE:-media}"
-QBIT_URL="${QBIT_URL:-http://100.120.81.20:8080}"
+QBIT_HOST="${QBIT_HOST:?set QBIT_HOST to the qBittorrent Web UI host}"
+QBIT_URL="${QBIT_URL:-http://${QBIT_HOST}:8080}"
 QBIT_USERNAME="${QBIT_USERNAME:-admin}"
 
 if [[ -z "${QBIT_PASSWORD:-}" ]]; then
@@ -53,6 +54,7 @@ kubectl create secret generic arr-api-keys -n "$NAMESPACE" \
   --dry-run=client -o yaml | kubectl apply -f -
 
 kubectl create secret generic arr-qbit-credentials -n "$NAMESPACE" \
+  --from-literal=QBIT_HOST="$QBIT_HOST" \
   --from-literal=QBIT_USERNAME="$QBIT_USERNAME" \
   --from-literal=QBIT_PASSWORD="$QBIT_PASSWORD" \
   --dry-run=client -o yaml | kubectl apply -f -
