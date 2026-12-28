@@ -1,7 +1,4 @@
-# Seerr: request and discovery UI on top of Sonarr, Radarr and Jellyfin.
-# It is not part of kube-arr, so the wrapper owns it. First-run setup (owner
-# account from a Jellyfin admin login, Jellyfin libraries, Sonarr/Radarr) is
-# done by scripts/seerr-bootstrap.sh.
+# Seerr; not part of kube-arr. Set up with scripts/seerr-bootstrap.sh.
 {{- if .Values.seerr.enabled }}
 {{- $cfg := (index .Values "kube-arr").appDefaults.config }}
 apiVersion: v1
@@ -14,8 +11,7 @@ metadata:
     app.kubernetes.io/instance: arr
     app.kubernetes.io/part-of: arr
   annotations:
-    # Same protection as the other app config volumes: the SQLite database
-    # and settings.json survive deleting or pruning the Application.
+    # Kept when the Application is deleted, like the other config PVCs.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
 spec:
   accessModes:

@@ -1,5 +1,4 @@
-# FlareSolverr, Prowlarr's Cloudflare helper (templates/flaresolverr.yaml).
-# It only helps indexers that carry the same `flaresolverr` tag.
+# Proxy for Prowlarr indexers tagged `flaresolverr`.
 flaresolverr:
   enabled: true
   image:
@@ -13,8 +12,7 @@ flaresolverr:
       cpu: "1"
       memory: 1Gi
 
-# Values for simplyzee/kube-arr. Because this is a wrapper chart, every
-# upstream setting is nested under `kube-arr`.
+# simplyzee/kube-arr values.
 kube-arr:
   global:
     timezone: UTC
@@ -26,8 +24,7 @@ kube-arr:
 
   media:
     mountPath: /data
-    # Static NFS PV/PVC from templates/media-pv.yaml (192.168.100.2:/volume1/media
-    # with nosharecache). See that file for why the inline nfs: source fails.
+    # Static PV from templates/media-pv.yaml.
     existingClaim: arr-media
 
   # Jellyfin already runs as its own workload.
@@ -37,9 +34,8 @@ kube-arr:
     enabled: true
     className: traefik
     domain: home.shatadru.in
-    # kube-arr always sets a per-app secretName when tls is on. Leave it off:
-    # Traefik's websecure entry point applies TLS to every router and serves
-    # the wildcard default certificate.
+    # Off: kube-arr would set a per-app secretName; Traefik serves the
+    # wildcard certificate anyway.
     tls:
       enabled: false
 
@@ -55,14 +51,8 @@ kube-arr:
         cpu: "1"
         memory: 1Gi
 
-  # Image tags are pinned here, not left to kube-arr's defaults, so Renovate
-  # sees them and opens update PRs (renovate.json has the rule for the
-  # linuxserver version-X.Y.Z.B tags). They match kube-arr 0.3.0's defaults.
-  #
-  # Config volumes are declared by the wrapper (templates/config-pvcs.yaml)
-  # with Argo CD Prune=false,Delete=false so deleting the Application cannot
-  # wipe app databases and API keys from the node. Size and storage class
-  # still come from appDefaults.config above.
+  # Tags pinned so Renovate tracks them. Config PVCs come from
+  # templates/config-pvcs.yaml.
   sonarr:
     enabled: true
     config:
@@ -98,19 +88,17 @@ kube-arr:
     enabled: false
 
 
-# Configarr CronJob (templates/configarr-cronjob.yaml). In values, not in the
-# template, so Renovate's helm-values manager tracks both images.
+# Images here so Renovate tracks them.
 configarr:
   image:
     repository: ghcr.io/raydak-labs/configarr
     tag: 1.45.0
-  # Init container that merges the out-of-band configarr-local ConfigMap.
+  # Merges the optional configarr-local ConfigMap.
   mergeImage:
     repository: mikefarah/yq
     tag: 4.55.1
 
-# Seerr, the request UI (templates/seerr.yaml). Not part of kube-arr.
-# First-run setup: scripts/seerr-bootstrap.sh.
+# Set up with scripts/seerr-bootstrap.sh.
 seerr:
   enabled: true
   hostname: seerr.home.shatadru.in
@@ -125,7 +113,7 @@ seerr:
       cpu: "1"
       memory: 1Gi
 
-# Cleanuparr (templates/cleanuparr.yaml). Settings live in its UI.
+# Configured in its UI.
 cleanuparr:
   enabled: true
   hostname: cleanuparr.home.shatadru.in

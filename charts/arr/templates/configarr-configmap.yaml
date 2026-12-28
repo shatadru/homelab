@@ -231,8 +231,7 @@ data:
               fields:
                 host: http://flaresolverr:8191/
                 requestTimeout: 60
-              # A proxy only applies to an indexer when their tags intersect,
-              # so add this tag to the indexers that need Cloudflare bypass.
+              # Applies only to indexers with the same tag.
               tags:
                 - flaresolverr
         applications:
