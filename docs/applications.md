@@ -18,6 +18,7 @@ Two groups: infrastructure (shared platform) and workloads (services you use).
 | gatus | `charts/gatus` | `gatus` | Synthetic uptime checks |
 | tailscale-operator | `charts/tailscale-operator` | `tailscale` | Tailnet Ingress |
 | gateway-api-crds | upstream Gateway API repository | `kube-system` | Gateway API CRDs |
+| generic-device-plugin | `charts/generic-device-plugin` | `kube-system` | Hands the AMD iGPU (`squat.ai/dri`) to Jellyfin for VAAPI |
 
 ## Workloads (`apps/workloads`)
 

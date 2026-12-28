@@ -1,0 +1,12 @@
+apiVersion: v2
+name: generic-device-plugin-wrapper
+description: GitOps wrapper for squat's generic-device-plugin (hands the AMD iGPU to Jellyfin)
+type: application
+version: 0.1.0
+
+# Upstream chart, published and cosign-signed by the plugin's author.
+# renovate: datasource=helm depName=generic-device-plugin registryUrl=oci://ghcr.io/squat/charts
+dependencies:
+  - name: generic-device-plugin
+    repository: oci://ghcr.io/squat/charts
+    version: 0.2.0

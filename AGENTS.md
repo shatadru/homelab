@@ -53,7 +53,8 @@ Argo CD(argo-cd), CNI/network policy(Cilium, `kube-system`), cert-manager,
 MetalLB (`metallb-system`), Traefik ingress (`traefik`), local-path storage,
 nfs-csi (NAS, StorageClass `nas-nfs`), CNPG Postgres operator (`cnpg-system`),
 monitoring-stack (Prometheus/Grafana/Alertmanager, `monitoring`), gatus uptime,
-tailscale-operator, and Gateway API CRDs (upstream repository). LAN DNS is
+tailscale-operator, generic-device-plugin (iGPU for Jellyfin, `kube-system`),
+and Gateway API CRDs (upstream repository). LAN DNS is
 served by the router's AdGuard Home, not by an in-cluster workload.
 
 ### Workloads (`apps/workloads`) — user services
