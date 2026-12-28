@@ -18,7 +18,7 @@ repository.
 | `collabora-admin-credentials` | `opencloud` | Collabora | `username`, `password` |
 | `db-encryption` | `homarr` | Homarr | `db-encryption-key` |
 | `arr-api-keys` | `media` | Configarr | `SONARR_API_KEY`, `RADARR_API_KEY`, `PROWLARR_API_KEY` |
-| `arr-qbit-credentials` | `media` | Configarr | `QBIT_USERNAME`, `QBIT_PASSWORD` |
+| `arr-qbit-credentials` | `media` | Configarr | `QBIT_HOST`, `QBIT_USERNAME`, `QBIT_PASSWORD` |
 | `operator-oauth` | `tailscale` | Tailscale operator | `client_id`, `client_secret` |
 | `cloudflare-api-token` | `cert-manager` | Let's Encrypt DNS-01 | `api-token` |
 | `grafana-admin-credentials` | `monitoring` | Grafana admin login | `admin-user`, `admin-password` |
