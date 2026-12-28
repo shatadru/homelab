@@ -98,6 +98,16 @@ configarr:
     repository: mikefarah/yq
     tag: 4.55.1
 
+# Re-applies templates/app-settings-configmap.yaml to Cleanuparr, Bazarr,
+# Jellyfin and qBittorrent. dryRun: "true" only reports changes.
+appSettings:
+  enabled: true
+  schedule: "15,45 * * * *"
+  dryRun: "false"
+  image:
+    repository: python
+    tag: 3.15.3-alpine3.25
+
 # Set up with scripts/seerr-bootstrap.sh.
 seerr:
   enabled: true

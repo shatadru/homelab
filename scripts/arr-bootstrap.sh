@@ -40,17 +40,14 @@ for key in SONARR_API_KEY RADARR_API_KEY PROWLARR_API_KEY; do
   fi
 done
 
-kubectl create secret generic arr-api-keys -n "$NAMESPACE" \
-  --from-literal=SONARR_API_KEY="$SONARR_API_KEY" \
-  --from-literal=RADARR_API_KEY="$RADARR_API_KEY" \
-  --from-literal=PROWLARR_API_KEY="$PROWLARR_API_KEY" \
-  --dry-run=client -o yaml | kubectl apply -f -
+# Secrets go through stdin (printf is a builtin), never on a command line.
+put_secret() {
+  kubectl create secret generic "$1" -n "$NAMESPACE" --from-env-file=/dev/stdin \
+    --dry-run=client -o yaml | kubectl apply -f -
+}
 
-kubectl create secret generic arr-qbit-credentials -n "$NAMESPACE" \
-  --from-literal=QBIT_HOST="$QBIT_HOST" \
-  --from-literal=QBIT_USERNAME="$QBIT_USERNAME" \
-  --from-literal=QBIT_PASSWORD="$QBIT_PASSWORD" \
-  --dry-run=client -o yaml | kubectl apply -f -
+printf '%s\n' "QBIT_HOST=${QBIT_HOST}" "QBIT_USERNAME=${QBIT_USERNAME}" \
+  "QBIT_PASSWORD=${QBIT_PASSWORD}" | put_secret arr-qbit-credentials
 
 cookie="$(mktemp)"
 trap 'rm -f "$cookie"' EXIT
@@ -82,9 +79,6 @@ for category in tv movies; do
       ;;
   esac
 done
-
-kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/null
-kubectl create job -n "$NAMESPACE" --from=cronjob/configarr configarr-manual
 
 # >>> bazarr-bootstrap >>>
 # Configarr cannot manage Bazarr, so use its settings API, which takes
@@ -176,6 +170,24 @@ else
   echo "  Check System > Status in the Bazarr UI." >&2
 fi
 # <<< bazarr-bootstrap <<<
+
+# Cleanuparr has an API key only after its login is created in the UI.
+CLEANUPARR_API_KEY="$(kubectl exec -n "$NAMESPACE" deploy/arr-cleanuparr -- python3 -I -c '
+import sqlite3
+con = sqlite3.connect("file:/config/users.db?mode=ro", uri=True)
+row = con.execute("select api_key from users limit 1").fetchone()
+print(row[0] if row and row[0] else "", end="")
+' 2>/dev/null || true)"
+if [[ -z "$CLEANUPARR_API_KEY" ]]; then
+  echo "  warning: no Cleanuparr login yet; create it, then re-run this script." >&2
+fi
+
+printf '%s\n' "SONARR_API_KEY=${SONARR_API_KEY}" "RADARR_API_KEY=${RADARR_API_KEY}" \
+  "PROWLARR_API_KEY=${PROWLARR_API_KEY}" "BAZARR_API_KEY=${BAZARR_API_KEY}" \
+  "CLEANUPARR_API_KEY=${CLEANUPARR_API_KEY}" | put_secret arr-api-keys
+
+kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/null
+kubectl create job -n "$NAMESPACE" --from=cronjob/configarr configarr-manual
 
 echo "Arr bootstrap complete. Watch Configarr:"
 echo "  kubectl logs -n ${NAMESPACE} job/configarr-manual -f"
