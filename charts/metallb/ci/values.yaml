@@ -2,3 +2,9 @@
 # manifests need the MetalLB CRDs to already exist in the cluster.
 homelabPool:
   enabled: false
+
+# Kind has no Prometheus Operator CRDs.
+metallb:
+  prometheus:
+    serviceMonitor:
+      enabled: false

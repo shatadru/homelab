@@ -1,4 +1,10 @@
 cilium:
+  # trustCRDsExist renders the ServiceMonitors without asking the API.
+  prometheus:
+    enabled: true
+    serviceMonitor:
+      enabled: true
+      trustCRDsExist: true
   ipam:
     mode: cluster-pool
     operator:
@@ -62,6 +68,10 @@ cilium:
         memory: "1Gi"
 
   operator:
+    prometheus:
+      enabled: true
+      serviceMonitor:
+        enabled: true
     replicas: 1
     resources:
       requests:
