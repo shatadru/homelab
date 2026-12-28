@@ -44,7 +44,7 @@ the directory.
 Same idea, but place the Application under `apps/infra/`. Child Applications
 carry `argocd.argoproj.io/sync-wave`. Wave -2 is Gateway API CRDs,
 cert-manager, and Cilium. Wave -1 is MetalLB, Traefik, CNPG, local-path,
-and nfs-csi. Wave 0 is monitoring, Gatus, Tailscale, and Argo CD. Wave 1
+nfs-csi, and generic-device-plugin. Wave 0 is monitoring, Gatus, Tailscale, and Argo CD. Wave 1
 is the workloads. Both root Applications also retry a failed sync. Apply
 infra first anyway.
 

@@ -1,0 +1,43 @@
+# Advertises the node's AMD Radeon 610M render node as the extended resource
+# squat.ai/dri. A pod that requests it gets /dev/dri/renderD128 added to its
+# device cgroup by the kubelet. Mounting /dev/dri with hostPath alone does not
+# do that: the container sees the file, but opening it fails with "Operation
+# not permitted", so Jellyfin could never use VAAPI.
+#
+# The upstream chart's DaemonSet always runs in kube-system, and its
+# ServiceAccount goes to the release namespace, so the Argo CD Application
+# deploys to kube-system as well.
+#
+# Chart 0.2.0 runs the plugin pod itself privileged (hardcoded in its
+# template). Upstream main already runs it with minimal privileges, but that
+# is not in a released chart yet; Renovate will offer the next release.
+generic-device-plugin:
+  image:
+    repository: squat/generic-device-plugin
+    # 0.3.0 fixes hot-plug discovery; the args format is unchanged.
+    tag: 0.3.0
+    pullPolicy: IfNotPresent
+
+  serviceAccount:
+    # The plugin only talks to the kubelet socket, never the API server.
+    automount: false
+
+  # No PodMonitor: kube-prometheus-stack only selects its own release's
+  # monitors, and Kind CI has no PodMonitor CRD.
+  deployPodMonitor: false
+
+  # Only /dev/dri from the host instead of all of /dev.
+  hostPathMounts:
+    - name: dri
+      hostPath: /dev/dri
+      type: Directory
+
+  # Replaces the chart's default device list (serial, FUSE, video, sound).
+  devices:
+    - name: dri
+      groups:
+        # One pod at a time. Jellyfin uses the Recreate strategy, so its old
+        # pod releases the GPU before the new one starts.
+        - count: 1
+          paths:
+            - path: /dev/dri/renderD128

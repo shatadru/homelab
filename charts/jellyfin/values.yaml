@@ -40,6 +40,10 @@ jellyfin:
     limits:
       cpu: "4"
       memory: 8Gi
+      # The AMD iGPU render node for VAAPI, advertised by the
+      # generic-device-plugin infra app. The kubelet adds /dev/dri/renderD128
+      # to this container's device cgroup.
+      squat.ai/dri: 1
 
   # The official image runs as root by default. Keep the device groups so a
   # later non-root change still has access to /dev/dri. The media mount is
@@ -49,18 +53,6 @@ jellyfin:
     supplementalGroups:
       - 39 # video
       - 105 # render
-
-  # Pass the AMD iGPU through for VAAPI. The Radeon 610M is best treated as a
-  # direct-play/light-transcode device; test a 1080p HEVC transcode before
-  # relying on it.
-  volumes:
-    - name: dri
-      hostPath:
-        path: /dev/dri
-        type: Directory
-  volumeMounts:
-    - name: dri
-      mountPath: /dev/dri
 
   jellyfin:
     env:
