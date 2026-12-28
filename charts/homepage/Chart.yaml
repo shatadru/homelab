@@ -1,0 +1,12 @@
+apiVersion: v2
+name: homepage-wrapper
+description: GitOps wrapper for Homepage on bjw-s app-template; the dashboard is a ConfigMap here
+type: application
+version: 0.1.0
+
+# Homepage has no maintained chart, so use the generic app-template.
+# renovate: datasource=helm depName=app-template registryUrl=https://bjw-s-labs.github.io/helm-charts
+dependencies:
+  - name: app-template
+    repository: https://bjw-s-labs.github.io/helm-charts
+    version: 5.5.2

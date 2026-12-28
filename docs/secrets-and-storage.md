@@ -24,6 +24,7 @@ repository.
 | `cloudflare-api-token` | `cert-manager` | Let's Encrypt DNS-01 | `api-token` |
 | `alertmanager-slack` | `monitoring` | Alertmanager Slack alerts; Alertmanager does not start without it | `webhook-url` |
 | `grafana-admin-credentials` | `monitoring` | Grafana admin login | `admin-user`, `admin-password` |
+| `homepage-widgets` | `homepage` | Homepage widgets | `HOMEPAGE_VAR_*`, filled by `scripts/homepage-bootstrap.sh` |
 
 The two database secrets must be type `kubernetes.io/basic-auth`. Set
 `username` to the role (`immich` or `paperless`). The app charts read the

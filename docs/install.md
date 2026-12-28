@@ -122,7 +122,10 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 
   Keep these in a `local/` file and load it with
   `set -a; . local/install.env; set +a` before running the scripts.
-- **Immich and Homarr:** create the admin account on first visit.
+- **Homepage:** run `scripts/homepage-bootstrap.sh` after the media scripts.
+  It copies the widget keys into `homepage-widgets` and asks for an Immich
+  API key with the `server.statistics` permission.
+- **Immich:** create the admin account on first visit.
 - **Grafana:** sign in with `grafana-admin-credentials`.
 
 Other app settings live in the apps' own databases on the node. A rebuild
@@ -146,6 +149,7 @@ Change these in your fork and merge; Argo CD applies them.
 | Drop a whole app | Delete `apps/<group>/<app>.yaml`. Argo CD deletes its resources; PVCs marked `Delete=false` and NAS data stay, other `local-path` data goes |
 | Pause OpenCloud or Collabora | `opencloud.opencloud.enabled`, `opencloud.collabora.enabled` in `charts/opencloud/values.yaml` |
 | Pick media apps | `kube-arr.<app>.enabled`, `seerr.enabled`, `cleanuparr.enabled`, `flaresolverr.enabled` in `charts/arr/values.yaml` |
+| Change the dashboard | `configMaps.homepage` in `charts/homepage/values.yaml` |
 | Change video quality | Profiles and sizes in `charts/arr/templates/configarr-configmap.yaml` |
 | Change subtitle language | `BAZARR_LANGUAGE`, `BAZARR_PROFILE_NAME`, `BAZARR_PROVIDERS` for `arr-bootstrap.sh` |
 | Change Cleanuparr, Bazarr, Jellyfin or qBittorrent settings | `charts/arr/templates/app-settings-configmap.yaml`; private values in `app-settings-local` |

@@ -9,6 +9,13 @@ argo-cd:
       # broke the ArgoCD API (500 "server.secretkey is missing") and reset the
       # admin password. createSecret=false leaves the secret to ArgoCD.
       createSecret: false
+    cm:
+      # Read-only API account for the Homepage widget; its token comes from
+      # scripts/homepage-bootstrap.sh.
+      accounts.homepage: apiKey
+    rbac:
+      policy.csv: |
+        g, homepage, role:readonly
 
   server:
     ingress:
