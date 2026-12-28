@@ -42,7 +42,7 @@ SONARR_EXTERNAL_URL="${SONARR_EXTERNAL_URL:-https://sonarr.home.shatadru.in}"
 RADARR_EXTERNAL_URL="${RADARR_EXTERNAL_URL:-https://radarr.home.shatadru.in}"
 
 # Quality profiles created by Configarr, and the shared-media root folders.
-SONARR_PROFILE="${SONARR_PROFILE:-WEB-1080p}"
+SONARR_PROFILE="${SONARR_PROFILE:-HD-1080p Compact}"
 RADARR_PROFILE="${RADARR_PROFILE:-HD Bluray + WEB}"
 SONARR_ROOT="${SONARR_ROOT:-/data/media/tv}"
 RADARR_ROOT="${RADARR_ROOT:-/data/media/movies}"
