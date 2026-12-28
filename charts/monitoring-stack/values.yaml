@@ -124,6 +124,12 @@ kube-prometheus-stack:
         - hosts:
             - prometheus.home.shatadru.in
     prometheusSpec:
+      # Pick up every ServiceMonitor, PodMonitor, Probe and rule in the
+      # cluster, not only this release's, so charts need no extra label.
+      serviceMonitorSelectorNilUsesHelmValues: false
+      podMonitorSelectorNilUsesHelmValues: false
+      probeSelectorNilUsesHelmValues: false
+      ruleSelectorNilUsesHelmValues: false
       resources:
         requests:
           cpu: 500m
