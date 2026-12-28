@@ -152,6 +152,7 @@ Change these in your fork and merge; Argo CD applies them.
 | Run without a GPU | Drop `apps/infra/generic-device-plugin.yaml`, the `devic.es/dri` limit in `charts/jellyfin/values.yaml` and the `jellyfin` block in the app-settings ConfigMap |
 | Run without Tailscale | Drop `apps/infra/tailscale-operator.yaml`, Immich's `ingress.tailscale`, and the Jellyfin and Paperless `tailscale-ingress.yaml` |
 | Tune Paperless backups | `backup.enabled`, `backup.schedule`, `backup.keep` in `charts/paperless-ngx/values.yaml` |
+| Change where alerts go | `kube-prometheus-stack.alertmanager.config` in `charts/monitoring-stack/values.yaml` |
 | Hide monitoring UIs | `kube-prometheus-stack.<app>.ingress.enabled` in `charts/monitoring-stack/values.yaml` |
 | Resize app storage or limits | `persistence`, `resources` and `kube-arr.appDefaults` in each chart's `values.yaml` |
 
