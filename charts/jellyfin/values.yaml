@@ -43,7 +43,7 @@ jellyfin:
       # The AMD iGPU render node for VAAPI, advertised by the
       # generic-device-plugin infra app. The kubelet adds /dev/dri/renderD128
       # to this container's device cgroup.
-      squat.ai/dri: 1
+      devic.es/dri: 1
 
   # The official image runs as root by default. Keep the device groups so a
   # later non-root change still has access to /dev/dri. The media mount is
