@@ -103,7 +103,7 @@ kube-arr:
 configarr:
   image:
     repository: ghcr.io/raydak-labs/configarr
-    tag: 1.41.1
+    tag: 1.45.0
   # Init container that merges the out-of-band configarr-local ConfigMap.
   mergeImage:
     repository: mikefarah/yq
