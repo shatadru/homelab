@@ -9,6 +9,8 @@ Git. Argo CD keeps the cluster in sync.
 
 ## Start here
 
+New here? Follow the [install guide](docs/install.md).
+
 Full guides live under [`docs/`](docs/README.md):
 
 - [Architecture](docs/architecture.md)

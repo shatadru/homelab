@@ -15,6 +15,7 @@ app still happens in that app.
 
 | Topic | When to read it |
 | --- | --- |
+| [Install guide](install.md) | You want to run this homelab yourself, step by step |
 | [Architecture](architecture.md) | You want the big picture and how pieces connect |
 | [GitOps layout](gitops.md) | You want to add or change an app the right way |
 | [Bootstrap](bootstrap.md) | You are rebuilding the bare cluster from scratch |
