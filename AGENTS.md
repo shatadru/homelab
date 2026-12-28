@@ -121,6 +121,18 @@ build`) is ignored, while `Chart.lock` stays in Git so checks verify a digest.
 Do not commit packaged subcharts: Argo CD renders a committed `.tgz` as is, so
 it silently pins the old version after Renovate bumps `Chart.yaml`.
 
+## Commits, PRs and docs
+
+This repository is public.
+
+- Subject: `type(scope): summary`, imperative, 50 characters or less, no
+  trailing period. Types: feat, fix, docs, refactor, chore, revert.
+- Body: what changed and why, wrapped at 72 columns. Leave out test logs and
+  anything obvious from the diff.
+- PR title and description match the commit.
+- Keep docs short. Do not publish network or VPN details, addresses, tracker
+  or indexer names, or how downloads behave; keep those out of band.
+
 ## Good first questions when adding/changing an app
 
 - Should it be infrastructure or a workload? (Shared platform vs. user service.)
