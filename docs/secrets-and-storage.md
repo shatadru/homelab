@@ -45,8 +45,8 @@ Turning `createDemoUsers` off does not delete demo accounts that were
 created the first time the pod started. Remove those users in OpenCloud
 if they already exist.
 
-LAN DNS configuration now lives on the router, so there is no in-cluster
-AdGuard Home Secret to create here. The old `adguard-home-config` Secret can be
+LAN DNS runs outside the cluster, so there is no AdGuard Home Secret to
+create here. The old `adguard-home-config` Secret can be
 deleted after the in-cluster Application is removed.
 
 ## TLS certificates
@@ -75,7 +75,7 @@ flowchart TB
     lp --> disk
   end
 
-  subgraph nas[NAS 192.168.100.2]
+  subgraph nas[NAS]
     dyn["/volume1/k8s via nas-nfs"]
     immichShare["/volume1/IMMICH static PV"]
   end

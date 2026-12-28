@@ -54,8 +54,8 @@ MetalLB (`metallb-system`), Traefik ingress (`traefik`), local-path storage,
 nfs-csi (NAS, StorageClass `nas-nfs`), CNPG Postgres operator (`cnpg-system`),
 monitoring-stack (Prometheus/Grafana/Alertmanager, `monitoring`), gatus uptime,
 tailscale-operator, generic-device-plugin (iGPU for Jellyfin, `kube-system`),
-and Gateway API CRDs (upstream repository). LAN DNS is
-served by the router's AdGuard Home, not by an in-cluster workload.
+and Gateway API CRDs (upstream repository). LAN DNS runs outside the
+cluster.
 
 ### Workloads (`apps/workloads`) — user services
 
@@ -131,7 +131,8 @@ This repository is public.
   anything obvious from the diff.
 - PR title and description match the commit.
 - Keep docs short. Do not publish network or VPN details, addresses, tracker
-  or indexer names, or how downloads behave; keep those out of band.
+  or indexer names, or how downloads behave. Keep them in the gitignored
+  `local/` folder.
 
 ## Good first questions when adding/changing an app
 
