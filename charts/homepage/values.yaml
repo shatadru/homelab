@@ -142,8 +142,12 @@ app-template:
           ingress: false
         settings.yaml: |
           title: Homelab
-          theme: dark
-          color: slate
+          # No theme or color here, so the page shows its own light/dark and
+          # palette switchers; each browser remembers its choice.
+          # Darkened by the image service (bri), because Homepage's own background
+          # filters turn off the frosted card blur.
+          background: https://images.unsplash.com/photo-1519681393784-d120267933ba?auto=format&fit=crop&w=2560&q=80&bri=-20
+          cardBlur: md
           headerStyle: clean
           statusStyle: dot
           iconStyle: theme
@@ -156,40 +160,47 @@ app-template:
             searchDescriptions: true
             provider: duckduckgo
           layout:
+            Health:
+              tab: Overview
+              icon: mdi-heart-pulse
+              style: row
+              columns: 3
             Media:
               tab: Media
               icon: mdi-play-circle-outline
               style: row
-              columns: 3
+              columns: 2
             Downloads:
               tab: Media
               icon: mdi-download-outline
               style: row
               columns: 3
             Apps:
-              tab: Workload
+              tab: Overview
               icon: mdi-apps
               style: row
               columns: 2
-            Kubernetes:
-              tab: Infra
-              icon: mdi-kubernetes
-              style: row
-              columns: 2
-            Components:
-              tab: Infra
-              icon: mdi-cube-outline
-              style: row
-              columns: 6
             Observability:
               tab: Infra
               icon: mdi-chart-line
               style: row
-              columns: 3
+              columns: 2
+            Platform:
+              tab: Infra
+              icon: mdi-kubernetes
+              style: row
+              columns: 4
             Links:
               tab: Infra
               icon: mdi-link-variant
+              style: row
+              columns: 5
         widgets.yaml: |
+          - logo:
+              icon: k3s.png
+          - greeting:
+              text_size: xl
+              text: Homelab
           - kubernetes:
               cluster:
                 show: true
@@ -197,14 +208,16 @@ app-template:
                 memory: true
                 showLabel: true
                 label: cluster
+              # One node; its row would only repeat the cluster and show its name.
               nodes:
-                show: true
-                cpu: true
-                memory: true
-                showLabel: true
+                show: false
           - search:
               provider: duckduckgo
               target: _blank
+          # No coordinates in Git: the browser shares its location once.
+          - openmeteo:
+              units: metric
+              cache: 15
           - datetime:
               text_size: l
               format:
@@ -228,136 +241,12 @@ app-template:
                   - icon: si-tailscale
                     href: https://login.tailscale.com/admin/machines
         services.yaml: |
-          # ---------------------------------------------------------------- Media
-          - Media:
-              - Jellyfin:
-                  icon: jellyfin.png
-                  href: https://jellyfin.home.shatadru.in
-                  description: Movies and shows
-                  namespace: jellyfin
-                  app: jellyfin
-                  widget:
-                    type: jellyfin
-                    url: http://jellyfin.jellyfin.svc.cluster.local:8096
-                    key: '{{HOMEPAGE_VAR_JELLYFIN_KEY}}'
-                    version: 2
-                    enableBlocks: true
-                    enableNowPlaying: true
-                    fields: [movies, series, episodes]
-              - Seerr:
-                  icon: jellyseerr.png
-                  href: https://seerr.home.shatadru.in
-                  description: Requests
-                  namespace: media
-                  app: seerr
-                  widget:
-                    type: seerr
-                    url: http://arr-seerr.media.svc.cluster.local:5055
-                    key: '{{HOMEPAGE_VAR_SEERR_KEY}}'
-                    fields: [pending, processing, available]
-                    highlight:
-                      pending:
-                        numeric:
-                          - {level: warn, when: gt, value: 0}
-          - Downloads:
-              - Sonarr:
-                  icon: sonarr.png
-                  href: https://sonarr.home.shatadru.in
-                  namespace: media
-                  app: sonarr
-                  widget:
-                    type: sonarr
-                    url: http://arr-sonarr.media.svc.cluster.local:8989
-                    key: '{{HOMEPAGE_VAR_SONARR_KEY}}'
-                    fields: [wanted, queued, series]
-              - Radarr:
-                  icon: radarr.png
-                  href: https://radarr.home.shatadru.in
-                  namespace: media
-                  app: radarr
-                  widget:
-                    type: radarr
-                    url: http://arr-radarr.media.svc.cluster.local:7878
-                    key: '{{HOMEPAGE_VAR_RADARR_KEY}}'
-                    fields: [wanted, missing, queued, movies]
-              - qBittorrent:
-                  icon: qbittorrent.png
-                  href: '{{HOMEPAGE_VAR_QBIT_URL}}'
-                  description: Download VM
-                  siteMonitor: '{{HOMEPAGE_VAR_QBIT_URL}}'
-                  widget:
-                    type: qbittorrent
-                    url: '{{HOMEPAGE_VAR_QBIT_URL}}'
-                    username: '{{HOMEPAGE_VAR_QBIT_USERNAME}}'
-                    password: '{{HOMEPAGE_VAR_QBIT_PASSWORD}}'
-                    fields: [leech, seed, download, upload]
-              - Prowlarr:
-                  icon: prowlarr.png
-                  href: https://prowlarr.home.shatadru.in
-                  namespace: media
-                  app: prowlarr
-                  widget:
-                    type: prowlarr
-                    url: http://arr-prowlarr.media.svc.cluster.local:9696
-                    key: '{{HOMEPAGE_VAR_PROWLARR_KEY}}'
-              - Bazarr:
-                  icon: bazarr.png
-                  href: https://bazarr.home.shatadru.in
-                  description: Subtitles
-                  namespace: media
-                  app: bazarr
-                  widget:
-                    type: bazarr
-                    url: http://arr-bazarr.media.svc.cluster.local:6767
-                    key: '{{HOMEPAGE_VAR_BAZARR_KEY}}'
-              - Cleanuparr:
-                  icon: cleanuparr.png
-                  href: https://cleanuparr.home.shatadru.in
-                  description: Last 24 hours
-                  namespace: media
-                  app: cleanuparr
-                  widget:
-                    type: customapi
-                    url: http://arr-cleanuparr.media.svc.cluster.local:11011/api/v2/stats?hours=24
-                    refreshInterval: 300000
-                    headers:
-                      X-Api-Key: '{{HOMEPAGE_VAR_CLEANUPARR_KEY}}'
-                    mappings:
-                      - {field: removals.total, label: Removed, format: number}
-                      - {field: strikes.total, label: Strikes, format: number}
-                      - {field: searches.grabbed, label: Re-grabbed, format: number}
-                      - {field: jobs.failed, label: Failed runs, format: number}
-          # ------------------------------------------------------------- Workload
-          - Apps:
-              - Immich:
-                  icon: immich.png
-                  href: https://immich.home.shatadru.in
-                  description: Photos
-                  namespace: immich
-                  podSelector: ""
-                  widget:
-                    type: immich
-                    url: http://immich-server.immich.svc.cluster.local:2283
-                    key: '{{HOMEPAGE_VAR_IMMICH_KEY}}'
-                    version: 2
-                    fields: [users, photos, videos, storage]
-              - Paperless:
-                  icon: paperless-ngx.png
-                  href: https://paperless.home.shatadru.in
-                  description: Documents
-                  namespace: paperless-ngx
-                  podSelector: ""
-                  widget:
-                    type: paperlessngx
-                    url: http://paperless-ngx.paperless-ngx.svc.cluster.local
-                    key: '{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}'
-                    fields: [total, inbox]
-          # ---------------------------------------------------------------- Infra
-          - Kubernetes:
-              - Cluster health:
-                  icon: kubernetes.png
+          # ------------------------------------------------------------- Overview
+          - Health:
+              - Cluster:
+                  icon: k3s.png
                   href: https://grafana.home.shatadru.in
-                  description: Pods, workloads and alerts
+                  description: Pods, workloads and volumes
                   widgets:
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
@@ -404,7 +293,7 @@ app-template:
               - Node:
                   icon: mdi-server
                   href: https://grafana.home.shatadru.in
-                  description: CPU, memory, disk, heat
+                  description: CPU, memory, heat and uptime
                   widgets:
                     - type: prometheusmetric
                       url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
@@ -416,15 +305,11 @@ app-template:
                         - label: Memory
                           query: round(100 * (1 - sum(node_memory_MemAvailable_bytes) / sum(node_memory_MemTotal_bytes)))
                           format: {type: text, suffix: " %"}
-                        - label: Root disk
-                          query: round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}))
-                          format: {type: text, suffix: " %"}
                         - label: Load 5m
                           query: round(node_load5, 0.1)
                       highlight:
-                        Root disk:
+                        CPU:
                           numeric:
-                            - {level: danger, when: gte, value: 90}
                             - {level: warn, when: gte, value: 80}
                         Memory:
                           numeric:
@@ -436,9 +321,6 @@ app-template:
                         - label: Hottest
                           query: round(max(node_hwmon_temp_celsius))
                           format: {type: text, suffix: " °C"}
-                        - label: Fullest PVC
-                          query: round(max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)
-                          format: {type: text, suffix: " %"}
                         - label: Uptime
                           query: time() - max(node_boot_time_seconds)
                           format: {type: duration}
@@ -447,32 +329,56 @@ app-template:
                           numeric:
                             - {level: danger, when: gte, value: 95}
                             - {level: warn, when: gte, value: 85}
+              - Storage and network:
+                  icon: mdi-nas
+                  href: https://grafana.home.shatadru.in
+                  description: NAS, local disk and LAN traffic
+                  widgets:
+                    # The media, photo and document shares sit on one NAS volume.
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 60000
+                      metrics:
+                        - label: NAS used
+                          query: round(100 * max(kubelet_volume_stats_used_bytes{persistentvolumeclaim="arr-media"}) / max(kubelet_volume_stats_capacity_bytes{persistentvolumeclaim="arr-media"}))
+                          format: {type: text, suffix: " %"}
+                        - label: NAS free
+                          query: max(kubelet_volume_stats_available_bytes{persistentvolumeclaim="arr-media"})
+                          format: {type: bytes}
+                        - label: Root disk
+                          query: round(100 * (1 - node_filesystem_avail_bytes{mountpoint="/",fstype!="rootfs"} / node_filesystem_size_bytes{mountpoint="/",fstype!="rootfs"}))
+                          format: {type: text, suffix: " %"}
+                      highlight:
+                        NAS used:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 80}
+                        Root disk:
+                          numeric:
+                            - {level: danger, when: gte, value: 90}
+                            - {level: warn, when: gte, value: 80}
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 15000
+                      metrics:
+                        - label: LAN in
+                          query: sum(rate(node_network_receive_bytes_total{device=~"en.*"}[2m])) * 8
+                          format: {type: bitrate}
+                        - label: LAN out
+                          query: sum(rate(node_network_transmit_bytes_total{device=~"en.*"}[2m])) * 8
+                          format: {type: bitrate}
+                        - label: Fullest PVC
+                          query: round(max(kubelet_volume_stats_used_bytes / kubelet_volume_stats_capacity_bytes) * 100)
+                          format: {type: text, suffix: " %"}
+                      highlight:
                         Fullest PVC:
                           numeric:
                             - {level: danger, when: gte, value: 90}
                             - {level: warn, when: gte, value: 80}
-              - Argo CD:
-                  icon: argo-cd.png
-                  href: https://argocd.home.shatadru.in
-                  description: GitOps
-                  namespace: argocd
-                  podSelector: app.kubernetes.io/instance=argo-cd
-                  widget:
-                    type: argocd
-                    url: http://argo-cd-argocd-server.argocd.svc.cluster.local
-                    key: '{{HOMEPAGE_VAR_ARGOCD_TOKEN}}'
-                    fields: [apps, outOfSync, healthy, degraded]
-                    highlight:
-                      outOfSync:
-                        numeric:
-                          - {level: warn, when: gt, value: 0}
-                      degraded:
-                        numeric:
-                          - {level: danger, when: gt, value: 0}
-              - Alertmanager:
+              - Alerts:
                   icon: alertmanager.png
                   href: https://alertmanager.home.shatadru.in
-                  description: Firing alerts
+                  description: Also sent to Slack
                   namespace: monitoring
                   app: alertmanager
                   widget:
@@ -496,84 +402,29 @@ app-template:
                       Warning:
                         numeric:
                           - {level: warn, when: gt, value: 0}
-          - Components:
-              - Cilium:
-                  icon: cilium.png
-                  namespace: kube-system
-                  app: cilium-agent
-              - CoreDNS:
-                  icon: coredns.png
-                  namespace: kube-system
-                  podSelector: k8s-app=kube-dns
-              - Traefik:
-                  icon: traefik.png
-                  namespace: traefik
-                  app: traefik
-              - MetalLB:
-                  icon: metallb.png
-                  namespace: metallb-system
-                  podSelector: ""
-              - cert-manager:
-                  icon: cert-manager.png
-                  namespace: cert-manager
-                  podSelector: ""
-              - CloudNativePG:
-                  icon: cloudnativepg.png
-                  namespace: cnpg-system
-                  podSelector: ""
-              - Local-path:
-                  icon: mdi-harddisk
-                  namespace: local-path-storage
-                  podSelector: ""
-              - NFS CSI:
-                  icon: mdi-nas
-                  namespace: nfs-csi
-                  podSelector: ""
-              - Metrics server:
-                  icon: mdi-gauge
-                  namespace: kube-system
-                  app: metrics-server
-              - GPU plugin:
-                  icon: mdi-expansion-card
-                  namespace: kube-system
-                  app: generic-device-plugin
-              - Tailscale:
-                  icon: tailscale.png
-                  namespace: tailscale
-                  podSelector: ""
-              - Homepage:
-                  icon: homepage.png
-                  namespace: homepage
-                  app: homepage
-          - Observability:
-              - Grafana:
-                  icon: grafana.png
-                  href: https://grafana.home.shatadru.in
-                  namespace: monitoring
-                  app: grafana
+              - Argo CD:
+                  icon: argo-cd.png
+                  href: https://argocd.home.shatadru.in
+                  description: GitOps sync
+                  namespace: argocd
+                  app: argo-cd
+                  podSelector: app.kubernetes.io/instance=argo-cd
                   widget:
-                    type: grafana
-                    version: 2
-                    url: http://monitoring-stack-grafana.monitoring.svc.cluster.local
-                    username: '{{HOMEPAGE_VAR_GRAFANA_USERNAME}}'
-                    password: '{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}'
-                    fields: [dashboards, datasources, totalalerts, alertstriggered]
-              - Prometheus:
-                  icon: prometheus.png
-                  href: https://prometheus.home.shatadru.in
-                  namespace: monitoring
-                  app: prometheus
-                  widget:
-                    type: prometheus
-                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    type: argocd
+                    url: http://argo-cd-argocd-server.argocd.svc.cluster.local
+                    key: '{{HOMEPAGE_VAR_ARGOCD_TOKEN}}'
+                    fields: [apps, outOfSync, healthy, degraded]
                     highlight:
-                      targets_down:
+                      outOfSync:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
+                      degraded:
                         numeric:
                           - {level: danger, when: gt, value: 0}
-              - Gatus:
+              - Uptime:
                   icon: gatus.png
                   href: https://gatus.home.shatadru.in
-                  description: Uptime checks
+                  description: Gatus endpoint checks
                   namespace: gatus
                   app: gatus
                   widget:
@@ -583,7 +434,267 @@ app-template:
                       down:
                         numeric:
                           - {level: danger, when: gt, value: 0}
+          # ---------------------------------------------------------------- Media
+          - Media:
+              - Jellyfin:
+                  icon: jellyfin.png
+                  href: https://jellyfin.home.shatadru.in
+                  description: Movies and shows
+                  namespace: jellyfin
+                  app: jellyfin
+                  widget:
+                    type: jellyfin
+                    url: http://jellyfin.jellyfin.svc.cluster.local:8096
+                    key: '{{HOMEPAGE_VAR_JELLYFIN_KEY}}'
+                    version: 2
+                    enableBlocks: true
+                    enableNowPlaying: true
+                    fields: [movies, series, episodes]
+              - Seerr:
+                  icon: jellyseerr.png
+                  href: https://seerr.home.shatadru.in
+                  description: Requests
+                  namespace: media
+                  app: seerr
+                  widget:
+                    type: seerr
+                    url: http://arr-seerr.media.svc.cluster.local:5055
+                    key: '{{HOMEPAGE_VAR_SEERR_KEY}}'
+                    fields: [pending, processing, available]
+                    highlight:
+                      pending:
+                        numeric:
+                          - {level: warn, when: gt, value: 0}
+          - Downloads:
+              - qBittorrent:
+                  icon: qbittorrent.png
+                  href: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                  description: Download VM
+                  siteMonitor: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                  widget:
+                    type: qbittorrent
+                    url: '{{HOMEPAGE_VAR_QBIT_URL}}'
+                    username: '{{HOMEPAGE_VAR_QBIT_USERNAME}}'
+                    password: '{{HOMEPAGE_VAR_QBIT_PASSWORD}}'
+                    fields: [leech, download, upload]
+              - Sonarr:
+                  icon: sonarr.png
+                  href: https://sonarr.home.shatadru.in
+                  description: Shows
+                  namespace: media
+                  app: sonarr
+                  widget:
+                    type: sonarr
+                    url: http://arr-sonarr.media.svc.cluster.local:8989
+                    key: '{{HOMEPAGE_VAR_SONARR_KEY}}'
+                    fields: [wanted, queued, series]
+              - Radarr:
+                  icon: radarr.png
+                  href: https://radarr.home.shatadru.in
+                  description: Movies
+                  namespace: media
+                  app: radarr
+                  widget:
+                    type: radarr
+                    url: http://arr-radarr.media.svc.cluster.local:7878
+                    key: '{{HOMEPAGE_VAR_RADARR_KEY}}'
+                    fields: [missing, queued, movies]
+              - Prowlarr:
+                  icon: prowlarr.png
+                  href: https://prowlarr.home.shatadru.in
+                  description: Indexers
+                  namespace: media
+                  app: prowlarr
+                  widget:
+                    type: prowlarr
+                    url: http://arr-prowlarr.media.svc.cluster.local:9696
+                    key: '{{HOMEPAGE_VAR_PROWLARR_KEY}}'
+                    fields: [numberOfGrabs, numberOfFailGrabs, numberOfFailQueries]
+              - Bazarr:
+                  icon: bazarr.png
+                  href: https://bazarr.home.shatadru.in
+                  description: Subtitles
+                  namespace: media
+                  app: bazarr
+                  widget:
+                    type: bazarr
+                    url: http://arr-bazarr.media.svc.cluster.local:6767
+                    key: '{{HOMEPAGE_VAR_BAZARR_KEY}}'
+              - Cleanuparr:
+                  icon: cleanuparr.png
+                  href: https://cleanuparr.home.shatadru.in
+                  description: Stuck downloads, last 24 h
+                  namespace: media
+                  app: cleanuparr
+                  widget:
+                    type: customapi
+                    url: http://arr-cleanuparr.media.svc.cluster.local:11011/api/v2/stats?hours=24
+                    refreshInterval: 300000
+                    headers:
+                      X-Api-Key: '{{HOMEPAGE_VAR_CLEANUPARR_KEY}}'
+                    mappings:
+                      - {field: removals.total, label: Removed, format: number}
+                      - {field: searches.grabbed, label: Re-grabbed, format: number}
+                      - {field: jobs.failed, label: Failed runs, format: number}
+          # ----------------------------------------------------------------- Apps
+          - Apps:
+              - Immich:
+                  icon: immich.png
+                  href: https://immich.home.shatadru.in
+                  description: Photos
+                  namespace: immich
+                  app: immich
+                  podSelector: ""
+                  widget:
+                    type: immich
+                    url: http://immich-server.immich.svc.cluster.local:2283
+                    key: '{{HOMEPAGE_VAR_IMMICH_KEY}}'
+                    version: 2
+                    fields: [photos, videos, storage]
+              - Paperless:
+                  icon: paperless-ngx.png
+                  href: https://paperless.home.shatadru.in
+                  description: Documents
+                  namespace: paperless-ngx
+                  app: paperless-ngx
+                  podSelector: ""
+                  widget:
+                    type: paperlessngx
+                    url: http://paperless-ngx.paperless-ngx.svc.cluster.local
+                    key: '{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}'
+                    fields: [total, inbox]
+          # ---------------------------------------------------------------- Infra
+          - Observability:
+              - Grafana:
+                  icon: grafana.png
+                  href: https://grafana.home.shatadru.in
+                  description: Dashboards
+                  namespace: monitoring
+                  app: grafana
+                  widget:
+                    type: grafana
+                    version: 2
+                    url: http://monitoring-stack-grafana.monitoring.svc.cluster.local
+                    username: '{{HOMEPAGE_VAR_GRAFANA_USERNAME}}'
+                    password: '{{HOMEPAGE_VAR_GRAFANA_PASSWORD}}'
+                    fields: [dashboards, datasources, alertstriggered]
+              - Prometheus:
+                  icon: prometheus.png
+                  href: https://prometheus.home.shatadru.in
+                  description: Metrics
+                  namespace: monitoring
+                  app: prometheus
+                  widget:
+                    type: prometheus
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    highlight:
+                      targets_down:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
+          # Each tile opens its Argo CD app; the dot is its pod health, and a click
+          # on the dot shows CPU and memory.
+          - Platform:
+              - Cilium:
+                  icon: cilium.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/cilium
+                  description: Pod network and policy
+                  namespace: kube-system
+                  app: cilium-agent
+              - Traefik:
+                  icon: traefik.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/traefik
+                  description: Ingress and TLS
+                  namespace: traefik
+                  app: traefik
+              - MetalLB:
+                  icon: metallb.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/metallb
+                  description: LAN load balancer IPs
+                  namespace: metallb-system
+                  app: metallb
+              - cert-manager:
+                  icon: cert-manager.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/cert-manager
+                  description: Certificates
+                  namespace: cert-manager
+                  app: cert-manager
+                  podSelector: ""
+              - CloudNativePG:
+                  icon: sh-cloudnativepg.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/cnpg
+                  description: Postgres operator
+                  namespace: cnpg-system
+                  app: cloudnative-pg
+              - NFS CSI:
+                  icon: mdi-nas
+                  href: https://argocd.home.shatadru.in/applications/argocd/nfs-csi
+                  description: NAS volumes
+                  namespace: nfs-csi
+                  app: csi-driver-nfs
+              - Local-path:
+                  icon: mdi-harddisk
+                  href: https://argocd.home.shatadru.in/applications/argocd/local-path
+                  description: Node-local volumes
+                  namespace: local-path-storage
+                  app: local-path-provisioner
+                  podSelector: ""
+              - GPU plugin:
+                  icon: mdi-expansion-card
+                  href: https://argocd.home.shatadru.in/applications/argocd/generic-device-plugin
+                  description: iGPU for transcoding
+                  namespace: kube-system
+                  app: generic-device-plugin
+              - Tailscale:
+                  icon: tailscale.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/tailscale-operator
+                  description: Remote access
+                  namespace: tailscale
+                  app: tailscale
+                  podSelector: ""
+              - Homepage:
+                  icon: homepage.png
+                  href: https://argocd.home.shatadru.in/applications/argocd/homepage
+                  description: This dashboard
+                  namespace: homepage
+                  app: homepage
+              # Bundled with K3s, so not in Argo CD: link to their Grafana dashboards.
+              - CoreDNS:
+                  icon: coredns.png
+                  href: https://grafana.home.shatadru.in/dashboards?query=CoreDNS
+                  description: Cluster DNS (K3s)
+                  namespace: kube-system
+                  app: coredns
+                  podSelector: k8s-app=kube-dns
+              - Metrics server:
+                  icon: mdi-gauge
+                  href: https://grafana.home.shatadru.in/dashboards?query=Compute
+                  description: Pod metrics (K3s)
+                  namespace: kube-system
+                  app: metrics-server
+                  podSelector: k8s-app=metrics-server
+        custom.css: |
+          /* Rounded, shadowed cards that lift on hover, over the background image. */
+          .service-card {
+            border-radius: 0.9rem !important;
+            box-shadow: 0 4px 18px rgb(0 0 0 / 0.35);
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+          }
+          .service-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 28px rgb(0 0 0 / 0.45);
+          }
+          .service-block {
+            border-radius: 0.6rem !important;
+          }
+          /* Keep headings and the top bar readable on the photo. */
+          .service-group-name,
+          .bookmark-group-name,
+          #information-widgets {
+            text-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+          }
+          #myTab {
+            border-radius: 0.9rem !important;
+          }
+        custom.js: ""
         docker.yaml: ""
         proxmox.yaml: ""
-        custom.css: ""
-        custom.js: ""
