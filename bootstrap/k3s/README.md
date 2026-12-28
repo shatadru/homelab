@@ -17,12 +17,11 @@ install Cilium, then follow `docs/bootstrap.md`.
 - K3s `v1.36.3+k3s1`
 - Cilium `1.20.2`
 - Initial node: `minisforum-server`
-- Node IP: `192.168.8.163`
 
 ## Networking
 
-- LAN: `192.168.8.0/24`
-- Storage/NFS: `192.168.100.0/24`
+- Node LAN and a separate storage/NFS network; addresses are in the
+  gitignored `local/` folder
 - Pod CIDR: `10.42.0.0/16`
 - Service CIDR: `10.43.0.0/16`
 

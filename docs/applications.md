@@ -45,20 +45,10 @@ flowchart LR
   ts --> svc
 ```
 
-LAN DNS is served by the router's AdGuard Home, not by an in-cluster workload.
-Point the router's DHCP DNS at the router address and configure these rewrites
-there, all to Traefik (`192.168.8.11`):
-`argocd.home.shatadru.in`, `grafana.home.shatadru.in`,
-`prometheus.home.shatadru.in`, `alertmanager.home.shatadru.in`,
-`gatus.home.shatadru.in`, `homarr.home.shatadru.in`,
-`immich.home.shatadru.in`, `paperless.home.shatadru.in`,
-`cloud.home.shatadru.in`, `collabora.home.shatadru.in`,
-`companion.home.shatadru.in`, and `jellyfin.home.shatadru.in`. The router's
-own UI is at `http://192.168.8.1`; add an `adguard.home.shatadru.in` rewrite
-on the router itself only if that hostname is still wanted.
-`prowlarr.home.shatadru.in`, `sonarr.home.shatadru.in`,
-`radarr.home.shatadru.in`, `bazarr.home.shatadru.in`, `seerr.home.shatadru.in`, and
-`cleanuparr.home.shatadru.in` are the media automation UIs.
+LAN DNS runs outside the cluster and points every `*.home.shatadru.in`
+name at Traefik. Addresses and router DNS are kept out of Git, in the
+gitignored `local/` folder of your clone.
+
 `id.home.shatadru.in` is the Pocket ID LAN alias from `charts/labforge`.
 Tailscale Ingress short names are `immich`, `paperless`, `jellyfin`,
 `labforge`, and `pocket-id`. Paperless also allows `paperless.tail8fbf37.ts.net` and
