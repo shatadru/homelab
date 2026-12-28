@@ -74,12 +74,6 @@ data:
           - template: radarr-quality-definition-movie
           - template: radarr-quality-profile-hd-bluray-web
           - template: radarr-custom-formats-hd-bluray-web
-          # 4K encodes and 4K WEB with HDR, for the projector: far smaller
-          # than Remux and easier on Wi-Fi. Seerr requests movies with this
-          # profile; it only accepts 2160p, so pick "HD Bluray + WEB" for a
-          # film that was never released in 4K.
-          - template: radarr-quality-profile-uhd-bluray-web
-          - template: radarr-custom-formats-uhd-bluray-web
 
     prowlarr:
       main:
