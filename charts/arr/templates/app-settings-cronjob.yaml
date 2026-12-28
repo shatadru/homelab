@@ -1,0 +1,118 @@
+# Re-applies the app-settings ConfigMap, like Configarr does for Sonarr and
+# Radarr, so settings kept only in app databases cannot drift.
+{{- if .Values.appSettings.enabled }}
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: app-settings
+  namespace: media
+  labels:
+    app.kubernetes.io/name: app-settings
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  schedule: {{ .Values.appSettings.schedule | quote }}
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 300
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: app-settings
+            app.kubernetes.io/instance: arr
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # Merge the optional app-settings-local ConfigMap over Git.
+            - name: merge-settings
+              image: "{{ .Values.configarr.mergeImage.repository }}:{{ .Values.configarr.mergeImage.tag }}"
+              imagePullPolicy: IfNotPresent
+              command:
+                - sh
+                - -c
+                - |
+                  set -e
+                  files=/base/settings.yml
+                  for f in /local/*.yml /local/*.yaml; do
+                    [ -e "$f" ] && files="$files $f"
+                  done
+                  yq eval-all -o=json '. as $item ireduce ({}; . * $item)' $files > /work/settings.json
+                  echo "settings merged from: $files"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: settings-base
+                  mountPath: /base
+                  readOnly: true
+                - name: settings-local
+                  mountPath: /local
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+          containers:
+            - name: sync
+              image: "{{ .Values.appSettings.image.repository }}:{{ .Values.appSettings.image.tag }}"
+              imagePullPolicy: IfNotPresent
+              command: ["python3", "-I", "/base/sync.py"]
+              env:
+                - name: SETTINGS_FILE
+                  value: /work/settings.json
+                - name: DRY_RUN
+                  value: {{ .Values.appSettings.dryRun | quote }}
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              envFrom:
+                - secretRef:
+                    name: arr-api-keys
+                - secretRef:
+                    name: arr-qbit-credentials
+                - secretRef:
+                    name: jellyfin-api-key
+                    optional: true
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  cpu: 200m
+                  memory: 128Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop:
+                    - ALL
+              volumeMounts:
+                - name: settings-base
+                  mountPath: /base
+                  readOnly: true
+                - name: work
+                  mountPath: /work
+                  readOnly: true
+          volumes:
+            - name: settings-base
+              configMap:
+                name: app-settings
+            - name: settings-local
+              configMap:
+                name: app-settings-local
+                # Not in Git; the job runs without it.
+                optional: true
+            - name: work
+              emptyDir: {}
+{{- end }}

@@ -83,8 +83,8 @@ Follow [Bootstrap](bootstrap.md). In short:
 Apps read passwords and tokens from Secrets you create; Git never holds
 them. [Secrets and storage](secrets-and-storage.md#secrets-you-create-out-of-band)
 lists each Secret, its namespace and keys. Skip Secrets for apps you have
-turned off. `arr-api-keys` and `arr-qbit-credentials` come later, from the
-media bootstrap script.
+turned off. `arr-api-keys`, `arr-qbit-credentials` and `jellyfin-api-key`
+come later, from the media bootstrap scripts.
 
 Put the values in a file under `local/`, so they never appear on a command
 line or in shell history:
@@ -108,8 +108,12 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 
 ## 6. First-run setup in the apps
 
+- **Jellyfin:** finish the setup wizard and create the admin account.
+- **Cleanuparr:** create the login on first visit.
 - **Media stack:** run the two scripts, then add indexers in Prowlarr. See
-  [Media automation](media-stack.md#first-setup).
+  [Media automation](media-stack.md#first-setup). After that, the
+  `app-settings` job keeps Cleanuparr, Bazarr, Jellyfin transcoding and
+  qBittorrent configured from Git.
 
   | Script | Needs |
   | --- | --- |
@@ -118,13 +122,11 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 
   Keep these in a `local/` file and load it with
   `set -a; . local/install.env; set +a` before running the scripts.
-- **Jellyfin:** finish the setup wizard. For hardware transcoding, choose
-  VAAPI with device `/dev/dri/renderD128`.
 - **Immich and Homarr:** create the admin account on first visit.
 - **Grafana:** sign in with `grafana-admin-credentials`.
 
-The apps keep these settings in their own databases on the node. A rebuild
-that keeps the PVCs keeps the settings.
+Other app settings live in the apps' own databases on the node. A rebuild
+that keeps the PVCs keeps them.
 
 ## 7. Check
 
@@ -146,7 +148,8 @@ Change these in your fork and merge; Argo CD applies them.
 | Pick media apps | `kube-arr.<app>.enabled`, `seerr.enabled`, `cleanuparr.enabled`, `flaresolverr.enabled` in `charts/arr/values.yaml` |
 | Change video quality | Profiles and sizes in `charts/arr/templates/configarr-configmap.yaml` |
 | Change subtitle language | `BAZARR_LANGUAGE`, `BAZARR_PROFILE_NAME`, `BAZARR_PROVIDERS` for `arr-bootstrap.sh` |
-| Run without a GPU | Drop `apps/infra/generic-device-plugin.yaml` and the `devic.es/dri` limit in `charts/jellyfin/values.yaml` |
+| Change Cleanuparr, Bazarr, Jellyfin or qBittorrent settings | `charts/arr/templates/app-settings-configmap.yaml`; private values in `app-settings-local` |
+| Run without a GPU | Drop `apps/infra/generic-device-plugin.yaml`, the `devic.es/dri` limit in `charts/jellyfin/values.yaml` and the `jellyfin` block in the app-settings ConfigMap |
 | Run without Tailscale | Drop `apps/infra/tailscale-operator.yaml`, Immich's `ingress.tailscale`, and the Jellyfin and Paperless `tailscale-ingress.yaml` |
 | Tune Paperless backups | `backup.enabled`, `backup.schedule`, `backup.keep` in `charts/paperless-ngx/values.yaml` |
 | Hide monitoring UIs | `kube-prometheus-stack.<app>.ingress.enabled` in `charts/monitoring-stack/values.yaml` |

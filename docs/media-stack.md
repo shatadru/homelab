@@ -10,7 +10,8 @@ qBittorrent runs on a separate VM; Jellyfin is its own app.
 | Prowlarr | Indexers, synced to Sonarr and Radarr |
 | Bazarr | Subtitles |
 | Cleanuparr | Clears stalled and failed downloads |
-| Configarr | Applies the config in Git every 30 minutes |
+| Configarr | Applies the Sonarr, Radarr and Prowlarr config in Git every 30 minutes |
+| App settings | Applies the Cleanuparr, Bazarr, Jellyfin and qBittorrent settings in Git every 30 minutes |
 | FlareSolverr | Proxy for Prowlarr indexers tagged `flaresolverr` |
 
 ```text
@@ -50,30 +51,42 @@ Everything is 1080p, configured by Configarr from TRaSH Guides:
 
 3. Add indexers in Prowlarr.
 4. Run `./scripts/seerr-bootstrap.sh` with a Jellyfin admin login. The
-   script header explains how to pass it.
-5. In Cleanuparr, create the login, add Sonarr, Radarr and qBittorrent, and
-   enable the Queue Cleaner. Its settings stay in its database.
+   script header explains how to pass it. It also stores a Jellyfin API key
+   in `jellyfin-api-key` for the app-settings job.
+5. Create the Cleanuparr login in its UI, then re-run `arr-bootstrap.sh` so
+   `arr-api-keys` gets Cleanuparr's API key. The app-settings job configures
+   the rest.
 
 Both scripts are safe to re-run.
 
-## Configarr
+## Configarr and app settings
 
-Run it now instead of waiting for the schedule:
+Configarr reads `charts/arr/templates/configarr-configmap.yaml`. The
+`app-settings` CronJob reads `charts/arr/templates/app-settings-configmap.yaml`
+and writes only values that differ; a missing API key skips that app. Set
+`appSettings.dryRun: "true"` to only log the changes.
+
+Run either now instead of waiting for the schedule:
 
 ```bash
 kubectl create job -n media --from=cronjob/configarr configarr-manual
-kubectl logs -n media job/configarr-manual -f
+kubectl create job -n media --from=cronjob/app-settings app-settings-manual
+kubectl logs -n media job/app-settings-manual -c sync -f
 ```
 
 ### Local Configarr overrides
 
-Settings that stay out of Git, such as indexers and their `flaresolverr`
-tags, go in an optional `configarr-local` ConfigMap. Each run merges it over
-the Git config: maps by key, lists replaced whole.
+Settings that stay out of Git go in optional ConfigMaps: `configarr-local`
+for Configarr (such as indexers and their `flaresolverr` tags) and
+`app-settings-local` for the app-settings job. Each run merges them over the
+Git config: maps by key, lists replaced whole.
 
 ```bash
 kubectl create configmap configarr-local -n media \
   --from-file=indexers.yml --dry-run=client -o yaml | kubectl apply -f -
+kubectl create configmap app-settings-local -n media \
+  --from-file=settings.yml=local/app-settings-local.yml \
+  --dry-run=client -o yaml | kubectl apply -f -
 ```
 
 ## Access

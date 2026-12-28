@@ -4,7 +4,8 @@
 #
 # 1. Jellyfin: replace a "mixed" library pointing at /media with typed
 #    libraries Movies (/media/movies) and Shows (/media/tv). Movies and shows
-#    in one mixed library do not group episodes into series properly.
+#    in one mixed library do not group episodes into series properly. Store
+#    an API key for the app-settings sync job in Secret jellyfin-api-key.
 # 2. Seerr: create the owner account from a Jellyfin admin login, connect the
 #    existing Jellyfin, enable its libraries, add Sonarr and Radarr with the
 #    Configarr quality profiles and root folders, and finish the setup wizard.
@@ -145,6 +146,17 @@ ensure_library() {
 }
 ensure_library Movies movies /media/movies
 ensure_library Shows tvshows /media/tv
+
+# API key for the app-settings sync job, stored in Secret jellyfin-api-key.
+jf_key_app=app-settings-sync
+jf_key() { jf "${JELLYFIN_URL}/Auth/Keys" | jq -j --arg a "$jf_key_app" '[.Items[] | select(.AppName == $a)][0].AccessToken // empty'; }
+if [[ -z "$(jf_key)" ]]; then
+  echo "Jellyfin: creating API key '${jf_key_app}'"
+  jf -X POST "${JELLYFIN_URL}/Auth/Keys?app=${jf_key_app}" >/dev/null
+fi
+jf_key | kubectl create secret generic jellyfin-api-key -n "$NAMESPACE" \
+  --from-file=JELLYFIN_API_KEY=/dev/stdin --dry-run=client -o yaml | kubectl apply -f - >/dev/null
+echo "Jellyfin: API key '${jf_key_app}' stored in ${NAMESPACE}/jellyfin-api-key"
 
 # ============================================================================
 # 2. Seerr

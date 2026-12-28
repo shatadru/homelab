@@ -1,0 +1,79 @@
+# Settings the app-settings CronJob applies through each app's API. Values
+# that must stay out of Git go in the optional app-settings-local ConfigMap.
+{{- if .Values.appSettings.enabled }}
+{{- $domain := (index .Values "kube-arr").ingress.domain }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-settings
+  namespace: media
+  labels:
+    app.kubernetes.io/name: app-settings
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+data:
+  settings.yml: |
+    cleanuparr:
+      url: http://arr-cleanuparr:11011
+      instances:
+        sonarr: {name: Sonarr, url: "http://arr-sonarr:8989", version: 4}
+        radarr: {name: Radarr, url: "http://arr-radarr:7878", version: 7}
+      downloadClient: {name: qBittorrent, typeName: qBittorrent, port: 8080}
+      queueCleaner:
+        enabled: true
+        cronExpression: "0 0/10 * * * ?"
+        downloadingMetadataMaxStrikes: 3
+        failedImport:
+          maxStrikes: 3
+          patternMode: Exclude
+          patterns: []
+          skipIfNotFoundInClient: true
+        errored:
+          maxStrikes: 3
+      stallRules:
+        - name: Stalled
+          enabled: true
+          maxStrikes: 3
+          privacyType: Public
+          contentType: All
+          minCompletionPercentage: 0
+          maxCompletionPercentage: 100
+          resetStrikesOnProgress: true
+          deletePrivateTorrentsFromClient: false
+          changeCategory: false
+      seeker:
+        searchEnabled: true
+        searchInterval: 2
+    bazarr:
+      url: http://arr-bazarr:6767
+      settings:
+        general:
+          minimum_score: 80
+          allowed_hosts:
+            - bazarr.{{ $domain }}
+            - localhost
+            - arr-bazarr
+            - arr-bazarr.media.svc.cluster.local
+          trusted_proxy:
+            - 10.42.0.0/16
+    jellyfin:
+      url: http://jellyfin.jellyfin.svc.cluster.local:8096
+      configuration:
+        encoding:
+          HardwareAccelerationType: vaapi
+          VaapiDevice: /dev/dri/renderD128
+          HardwareDecodingCodecs: [h264, hevc, mpeg2video, vc1, av1]
+    qbittorrent:
+      port: 8080
+      preferences:
+        save_path: /data/torrents
+        temp_path_enabled: true
+        temp_path: /data/torrents/incomplete
+        auto_tmm_enabled: true
+        upnp: false
+      categories:
+        tv: /data/torrents/tv
+        movies: /data/torrents/movies
+  sync.py: |
+{{ .Files.Get "files/app-settings-sync.py" | indent 4 }}
+{{- end }}
