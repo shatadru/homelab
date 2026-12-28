@@ -83,7 +83,7 @@ kube-arr:
       existingClaim: arr-bazarr-config
     image:
       repository: lscr.io/linuxserver/bazarr
-      tag: version-v1.6.1
+      tag: version-v1.6.3
   prowlarr:
     enabled: true
     mountMedia: false
