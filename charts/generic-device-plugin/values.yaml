@@ -23,9 +23,7 @@ generic-device-plugin:
     # The plugin only talks to the kubelet socket, never the API server.
     automount: false
 
-  # No PodMonitor: kube-prometheus-stack only selects its own release's
-  # monitors, and Kind CI has no PodMonitor CRD.
-  deployPodMonitor: false
+  deployPodMonitor: true
 
   # Only /dev/dri from the host instead of all of /dev.
   hostPathMounts:

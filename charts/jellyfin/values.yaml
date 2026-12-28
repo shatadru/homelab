@@ -2,6 +2,10 @@
 # every upstream setting is nested under `jellyfin`.
 jellyfin:
   fullnameOverride: jellyfin
+  metrics:
+    enabled: true
+    serviceMonitor:
+      enabled: true
 
   # Jellyfin is stateful and the config/cache volumes are ReadWriteOnce.
   replicaCount: 1
