@@ -124,3 +124,18 @@ seerr:
     limits:
       cpu: "1"
       memory: 1Gi
+
+# Cleanuparr (templates/cleanuparr.yaml). Settings live in its UI.
+cleanuparr:
+  enabled: true
+  hostname: cleanuparr.home.shatadru.in
+  image:
+    repository: ghcr.io/cleanuparr/cleanuparr
+    tag: 2.11.5
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: "1"
+      memory: 512Mi

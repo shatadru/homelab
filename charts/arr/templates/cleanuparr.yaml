@@ -1,0 +1,151 @@
+# Cleanuparr: removes stalled and failed downloads and searches again.
+# Not part of kube-arr, so the wrapper owns it, like Seerr. Settings live in
+# its own database; see docs/media-stack.md.
+{{- if .Values.cleanuparr.enabled }}
+{{- $cfg := (index .Values "kube-arr").appDefaults.config }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: arr-cleanuparr-config
+  namespace: media
+  labels:
+    app.kubernetes.io/name: cleanuparr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+  annotations:
+    # Same protection as the other app config volumes.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: {{ $cfg.size }}
+  storageClassName: {{ $cfg.storageClass | quote }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: arr-cleanuparr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: cleanuparr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  replicas: 1
+  # SQLite on a ReadWriteOnce volume; never run two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: cleanuparr
+      app.kubernetes.io/instance: arr
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: cleanuparr
+        app.kubernetes.io/instance: arr
+        app.kubernetes.io/part-of: arr
+    spec:
+      automountServiceAccountToken: false
+      # Runs non-root; fsGroup makes /config writable.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: cleanuparr
+          image: "{{ .Values.cleanuparr.image.repository }}:{{ .Values.cleanuparr.image.tag }}"
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: TZ
+              value: {{ (index .Values "kube-arr").global.timezone | quote }}
+            - name: HTTP_PORTS
+              value: "11011"
+          ports:
+            - name: http
+              containerPort: 11011
+              protocol: TCP
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: http
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+            failureThreshold: 5
+          resources:
+            {{- toYaml .Values.cleanuparr.resources | nindent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+          volumeMounts:
+            - name: config
+              mountPath: /config
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: arr-cleanuparr-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: arr-cleanuparr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: cleanuparr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: cleanuparr
+    app.kubernetes.io/instance: arr
+  ports:
+    - name: http
+      port: 11011
+      targetPort: http
+---
+# LAN only, like the other arr UIs.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: arr-cleanuparr
+  namespace: media
+  labels:
+    app.kubernetes.io/name: cleanuparr
+    app.kubernetes.io/instance: arr
+    app.kubernetes.io/part-of: arr
+spec:
+  ingressClassName: traefik
+  # No secretName: Traefik serves the wildcard default certificate.
+  tls:
+    - hosts:
+        - {{ .Values.cleanuparr.hostname | quote }}
+  rules:
+    - host: {{ .Values.cleanuparr.hostname | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: arr-cleanuparr
+                port:
+                  name: http
+{{- end }}
