@@ -1,0 +1,22 @@
+name: Render charts
+description: Render every chart into a directory, as Argo CD would.
+
+inputs:
+  directory:
+    description: Where to write one <chart>.yaml per chart.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Install Helm
+      uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+      with:
+        version: "4.3.3"
+
+    - name: Render charts
+      shell: bash
+      env:
+        RENDER_DIR: ${{ inputs.directory }}
+        RUN_LINT: "0"
+      run: bash scripts/helm-chart-test.sh
