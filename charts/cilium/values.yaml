@@ -67,6 +67,10 @@ cilium:
         cpu: "1000m"
         memory: "1Gi"
 
+  # Grafana loads the chart's agent dashboard through its sidecar. The
+  # operator one is mostly cloud IPAM panels, and Hubble metrics are off.
+  dashboards:
+    enabled: true
   operator:
     prometheus:
       enabled: true
