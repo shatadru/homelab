@@ -112,6 +112,52 @@ kube-prometheus-stack:
         limits:
           cpu: "100m"
           memory: "128Mi"
+    # Dashboards for apps whose charts ship none, downloaded by an init
+    # container when Grafana starts. Renovate bumps the grafana.com
+    # revisions and the GitHub tags. Retry, as GitHub sometimes times out.
+    defaultCurlOptions: "-sSfL --retry 5 --retry-all-errors --retry-delay 5"
+    dashboardProviders:
+      dashboardproviders.yaml:
+        apiVersion: 1
+        providers:
+          - name: apps
+            orgId: 1
+            type: file
+            disableDeletion: true
+            editable: false
+            options:
+              path: /var/lib/grafana/dashboards/apps
+    dashboards:
+      apps:
+        traefik:
+          # renovate: depName="Traefik Official Kubernetes Dashboard"
+          gnetId: 17347
+          revision: 9
+          datasource: &datasource
+            - name: DS_PROMETHEUS
+              value: prometheus
+        argocd-application:
+          # renovate: depName="ArgoCD / Application / Overview"
+          gnetId: 19974
+          revision: 8
+        argocd-operational:
+          # renovate: depName="ArgoCD / Operational / Overview"
+          gnetId: 19993
+          revision: 9
+        cert-manager:
+          # renovate: depName="Cert-manager-Kubernetes"
+          gnetId: 20842
+          revision: 3
+        metallb:
+          # renovate: depName="Metallb"
+          gnetId: 20162
+          revision: 6
+          datasource: *datasource
+        gatus:
+          url: https://raw.githubusercontent.com/TwiN/gatus/v5.34.0/.examples/docker-compose-grafana-prometheus/grafana/provisioning/dashboards/gatus.json
+        exportarr:
+          url: https://raw.githubusercontent.com/onedr0p/exportarr/v2.3.0/examples/grafana/dashboard2.json
+          datasource: *datasource
 
   prometheus:
     ingress:

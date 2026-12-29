@@ -6,7 +6,8 @@
     "helm-values",
     "dockerfile",
     "github-actions",
-    "kubernetes"
+    "kubernetes",
+    "custom.regex"
   ],
   "dependencyDashboard": false,
   "automerge": false,
@@ -55,6 +56,30 @@
       "matchPackageNames": ["lscr.io/linuxserver/**"],
       "description": "linuxserver.io tags look like version-4.0.20.3014 or version-v1.6.1; parse them so the *arr images get update PRs",
       "versioning": "regex:^version-v?(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)(?:\\.(?<build>\\d+))?$"
+    }
+  ],
+  "customDatasources": {
+    "grafana-dashboards": {
+      "defaultRegistryUrlTemplate": "https://grafana.com/api/dashboards/{{packageName}}",
+      "format": "json",
+      "transformTemplates": ["{\"releases\":[{\"version\": $string(revision)}]}"]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Grafana dashboards pinned to a grafana.com revision",
+      "managerFilePatterns": ["/^charts/monitoring-stack/values\\.yaml$/"],
+      "matchStrings": ["# renovate: depName=\"(?<depName>[^\"]+)\"\\n\\s+gnetId: (?<packageName>\\d+)\\n\\s+revision: (?<currentValue>\\d+)"],
+      "datasourceTemplate": "custom.grafana-dashboards",
+      "versioningTemplate": "regex:^(?<major>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Grafana dashboards pinned to a GitHub release tag",
+      "managerFilePatterns": ["/^charts/monitoring-stack/values\\.yaml$/"],
+      "matchStrings": ["url: https://raw\\.githubusercontent\\.com/(?<depName>[^/]+/[^/]+)/(?<currentValue>v[^/]+)/"],
+      "datasourceTemplate": "github-releases"
     }
   ],
   "ignorePaths": [],
