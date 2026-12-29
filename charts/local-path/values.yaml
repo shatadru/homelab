@@ -10,6 +10,12 @@ local-path-provisioner:
       paths:
         - /var/lib/rancher/k3s/storage
 
+  # /ready lists objects through the API server, whose LIST calls take
+  # up to ~1s on k3s. The default 1s timeout made the pod flap unready.
+  health:
+    readinessProbe:
+      timeoutSeconds: 5
+
   resources:
     requests:
       cpu: 100m
