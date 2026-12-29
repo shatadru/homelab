@@ -448,7 +448,7 @@ app-template:
                             - {level: warn, when: gte, value: 80}
               - Network:
                   icon: mdi-lan
-                  href: https://grafana.home.shatadru.in/d/ff635a025bcfea7bc3dd4f508990a3e9
+                  href: https://grafana.home.shatadru.in/d/vtuWtdumz
                   description: LAN, pods and connections
                   widgets:
                     - type: prometheusmetric
@@ -482,6 +482,55 @@ app-template:
                         NIC errors:
                           numeric:
                             - {level: warn, when: gt, value: 0}
+              - Ingress:
+                  icon: traefik.png
+                  href: https://grafana.home.shatadru.in/d/n5bu_kv4k
+                  description: Traefik requests and errors
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 30000
+                    metrics:
+                      - label: Requests
+                        query: sum(rate(traefik_service_requests_total[5m]))
+                        format: {type: number, suffix: " /s", options: {maximumFractionDigits: 1}}
+                      - label: 5xx
+                        query: round(100 * sum(rate(traefik_service_requests_total{code=~"5.."}[5m])) / sum(rate(traefik_service_requests_total[5m])), 0.1) or vector(0)
+                        format: {type: text, suffix: " %"}
+                      - label: 5xx 1h
+                        query: round(sum(increase(traefik_service_requests_total{code=~"5.."}[1h]))) or vector(0)
+                      - label: Connections
+                        query: sum(traefik_open_connections{entrypoint="websecure"})
+                    highlight:
+                      5xx:
+                        numeric:
+                          - {level: danger, when: gte, value: 5}
+                          - {level: warn, when: gte, value: 1}
+              - Certificates:
+                  icon: cert-manager.png
+                  href: https://grafana.home.shatadru.in/d/cdhrcds8aosg0c
+                  description: TLS via cert-manager
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 300000
+                    metrics:
+                      - label: Expires in
+                        query: min(certmanager_certificate_expiration_timestamp_seconds) - time()
+                        format: {type: duration}
+                      - label: Renews in
+                        query: min(certmanager_certificate_renewal_timestamp_seconds) - time()
+                        format: {type: duration}
+                      - label: Not ready
+                        query: count(certmanager_certificate_ready_status{condition!="True"} == 1) or vector(0)
+                    highlight:
+                      Expires in:
+                        numeric:
+                          - {level: danger, when: lt, value: 1209600}
+                          - {level: warn, when: lt, value: 1814400}
+                      Not ready:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
               - Alerts:
                   icon: alertmanager.png
                   href: https://alertmanager.home.shatadru.in/#/alerts
@@ -528,7 +577,7 @@ app-template:
                             - {level: danger, when: gt, value: 0}
               - Argo CD:
                   icon: argo-cd.png
-                  href: https://argocd.home.shatadru.in
+                  href: https://grafana.home.shatadru.in/d/argo-cd-application-overview-kask
                   description: GitOps sync
                   namespace: argocd
                   app: argo-cd
@@ -547,7 +596,7 @@ app-template:
                           - {level: danger, when: gt, value: 0}
               - Uptime:
                   icon: gatus.png
-                  href: https://gatus.home.shatadru.in
+                  href: https://grafana.home.shatadru.in/d/4ea25b6f-2edc-416c-8282-a1164f95537a
                   description: Gatus endpoint checks
                   namespace: gatus
                   app: gatus
@@ -573,12 +622,12 @@ app-template:
                       - label: Settings sync
                         query: time() - max(kube_cronjob_status_last_successful_time{cronjob="app-settings"})
                         format: {type: duration}
-                      - label: Failed jobs
-                        query: count(kube_job_status_failed > 0) or vector(0)
+                      - label: Last run failed
+                        query: count(max by (namespace, cronjob) (kube_cronjob_status_last_schedule_time) > max by (namespace, cronjob) (kube_cronjob_status_last_successful_time)) or vector(0)
                       - label: CronJobs
                         query: count(kube_cronjob_info)
                     highlight:
-                      Failed jobs:
+                      Last run failed:
                         numeric:
                           - {level: warn, when: gt, value: 0}
           # ---------------------------------------------------------------- Media
@@ -632,6 +681,37 @@ app-template:
                         service_group: Downloads
                         service_name: Radarr
                         baseUrl: https://radarr.home.shatadru.in
+              - Library:
+                  icon: mdi-bookshelf
+                  href: https://grafana.home.shatadru.in/d/WURH98Y4k
+                  description: From Exportarr
+                  widgets:
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 300000
+                      metrics:
+                        - label: TV
+                          query: sum(sonarr_series_filesize_bytes)
+                          format: {type: bytes}
+                        - label: Episodes missing
+                          query: sum(sonarr_episode_missing_total)
+                        - label: Movies
+                          query: sum(radarr_movie_filesize_total)
+                          format: {type: bytes}
+                        - label: Movies missing
+                          query: sum(radarr_movie_missing_total)
+                    - type: prometheusmetric
+                      url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                      refreshInterval: 300000
+                      metrics:
+                        - label: Upgrades wanted
+                          query: sum(sonarr_episode_cutoff_unmet_total) + sum(radarr_movie_cutoff_unmet_total)
+                        - label: Health errors
+                          query: count({__name__=~"(sonarr|radarr|prowlarr|bazarr)_system_health_issues", type="error"} == 1) or vector(0)
+                      highlight:
+                        Health errors:
+                          numeric:
+                            - {level: danger, when: gt, value: 0}
           - Downloads:
               - qBittorrent:
                   icon: qbittorrent.png
@@ -785,6 +865,29 @@ app-template:
                       SERVFAIL:
                         numeric:
                           - {level: warn, when: gt, value: 1}
+              - Postgres:
+                  icon: postgres.png
+                  href: https://grafana.home.shatadru.in/d/cloudnative-pg
+                  description: CloudNativePG clusters
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 60000
+                    metrics:
+                      - label: Instances up
+                        query: sum(cnpg_collector_up)
+                      - label: Connections
+                        query: sum(cnpg_backends_total)
+                      - label: Size
+                        query: sum(cnpg_pg_database_size_bytes)
+                        format: {type: bytes}
+                      - label: Longest tx
+                        query: round(max(cnpg_backends_max_tx_duration_seconds))
+                        format: {type: number, suffix: " s"}
+                    highlight:
+                      Longest tx:
+                        numeric:
+                          - {level: warn, when: gt, value: 300}
               - Prometheus:
                   icon: prometheus.png
                   href: https://prometheus.home.shatadru.in/targets
