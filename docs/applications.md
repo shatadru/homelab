@@ -53,8 +53,11 @@ gitignored `local/` folder of your clone.
 Tailscale Ingress short names are `immich`, `paperless`, `jellyfin`,
 `labforge`, and `pocket-id`. Paperless also allows `paperless.tail8fbf37.ts.net` and
 `paperless.shatadru.in`. The tunnel for `paperless.shatadru.in` is not in
-this repository. `photos.shatadru.in`, `shatadru.in`, and `sonalstudio.in`
-are Gatus checks, not Ingresses.
+this repository. `photos.shatadru.in`, `paperless.shatadru.in`,
+`shatadru.in`, and `sonalstudio.in` are Gatus checks, not Ingresses.
+Pods cannot reach the tailnet, so Gatus checks Labforge through its
+sign-in proxy and ntfy Services. Unpackerr, FlareSolverr and the EPG
+grabber have no Ingress and are checked through their Services too.
 
 ## Chart extras
 
