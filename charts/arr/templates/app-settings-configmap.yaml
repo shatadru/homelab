@@ -45,16 +45,13 @@ data:
           deletePrivateTorrentsFromClient: false
           changeCategory: false
       # Proactive search works through missing items and cutoff upgrades,
-      # one per run, paused 23:00-07:00 (container time, UTC), and pauses
-      # an app while it has 25 active downloads. Instances are matched by
-      # name.
+      # one per run around the clock, and pauses an app while it has 25
+      # active downloads. Instances are matched by name.
       seeker:
         searchEnabled: true
         searchInterval: 2
         proactiveSearchEnabled: true
-        quietHoursEnabled: true
-        quietHoursStart: "23:00:00"
-        quietHoursEnd: "07:00:00"
+        quietHoursEnabled: false
         instances:
           Sonarr: &seekerInstance
             enabled: true
