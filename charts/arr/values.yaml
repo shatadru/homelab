@@ -60,6 +60,11 @@ kube-arr:
     image:
       repository: lscr.io/linuxserver/sonarr
       tag: version-4.0.20.3014
+    # Bursts of library scans and imports were throttled up to 31% of the
+    # time (15m average) at 1 CPU. Measured 2026-12-28: p95 46m, max 0.32.
+    resources:
+      limits:
+        cpu: "2"
   radarr:
     enabled: true
     config:
