@@ -5,6 +5,61 @@ metadata:
   namespace: media
 data:
   config.yml: |
+    # Year-limited rejections for the movie profile's low qualities.
+    customFormatDefinitions:
+      - trash_id: homelab-web-720p-since-1980
+        trash_scores:
+          default: -10000
+        name: WEB 720p (1980 or later)
+        includeCustomFormatWhenRenaming: false
+        specifications:
+          - name: 1980 or later
+            implementation: YearSpecification
+            negate: false
+            required: true
+            fields: {min: 1980, max: 2999}
+          - name: 720p
+            implementation: ResolutionSpecification
+            negate: false
+            required: true
+            fields: {value: 720}
+          - name: WEB-DL
+            implementation: SourceSpecification
+            negate: false
+            required: false
+            fields: {value: 7}
+          - name: WEBRip
+            implementation: SourceSpecification
+            negate: false
+            required: false
+            fields: {value: 8}
+      - trash_id: homelab-sd-bluray-since-1980
+        trash_scores:
+          default: -10000
+        name: SD Bluray (1980 or later)
+        includeCustomFormatWhenRenaming: false
+        specifications:
+          - name: 1980 or later
+            implementation: YearSpecification
+            negate: false
+            required: true
+            fields: {min: 1980, max: 2999}
+          - name: Bluray
+            implementation: SourceSpecification
+            negate: false
+            required: true
+            fields: {value: 9}
+          - name: 480p
+            implementation: ResolutionSpecification
+            negate: false
+            required: false
+            fields: {value: 480}
+          - name: 576p
+            implementation: ResolutionSpecification
+            negate: false
+            required: false
+            fields: {value: 576}
+
     sonarr:
       main:
         base_url: http://arr-sonarr:8989
@@ -200,7 +255,36 @@ data:
           - template: radarr-quality-definition-movie
           - template: radarr-quality-profile-hd-bluray-web
           - template: radarr-custom-formats-hd-bluray-web
+        # TRaSH's profile plus last-resort qualities for films with no HD
+        # release. DVD is fine for any film; WEB 720p and SD Bluray only for
+        # films from before 1980 (the custom formats below reject them for
+        # newer ones). Upgrades stay on, so 1080p replaces them later.
+        # DVD ranks above Bluray-480p on purpose: Configarr 1.45.0 compares
+        # only the order of qualities, not which are allowed, so an order
+        # identical to TRaSH's would never enable the new ones.
+        quality_profiles:
+          - name: HD Bluray + WEB
+            qualities:
+              - name: Bluray-1080p
+              - name: WEB 1080p
+                qualities:
+                  - WEBRip-1080p
+                  - WEBDL-1080p
+              - name: Bluray-720p
+              - name: WEB 720p
+                qualities:
+                  - WEBRip-720p
+                  - WEBDL-720p
+              - name: Bluray-576p
+              - name: DVD
+              - name: Bluray-480p
         custom_formats:
+          - trash_ids:
+              - homelab-web-720p-since-1980
+              - homelab-sd-bluray-since-1980
+            assign_scores_to:
+              - name: HD Bluray + WEB
+                score: -10000
           # x265 neutral, as for TV.
           - trash_ids:
               - dc98083864ea246d05a42df0d05f81cc # x265 (HD)
