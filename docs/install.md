@@ -85,6 +85,8 @@ them. [Secrets and storage](secrets-and-storage.md#secrets-you-create-out-of-ban
 lists each Secret, its namespace and keys. Skip Secrets for apps you have
 turned off. `arr-api-keys`, `arr-qbit-credentials`, `unpackerr-metrics`
 and `jellyfin-api-key` come later, from the media bootstrap scripts.
+For Live TV, also create the `epg-channels` ConfigMap
+([Live TV guide](media-stack.md#live-tv-guide)).
 
 Put the values in a file under `local/`, so they never appear on a command
 line or in shell history:

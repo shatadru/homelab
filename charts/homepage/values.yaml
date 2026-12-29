@@ -809,6 +809,13 @@ app-template:
                         query: sum(unpackerr_gauges{name="extracted"}) or vector(0)
                       - label: Failed
                         query: sum(unpackerr_gauges{name="failed"}) or vector(0)
+              # No UI: it serves guide.xml to Dispatcharr inside the cluster.
+              - EPG grabber:
+                  icon: mdi-television-guide
+                  description: Live TV programme guide, daily
+                  namespace: media
+                  app: epg
+                  podSelector: app.kubernetes.io/controller=epg
           # ----------------------------------------------------------------- Apps
           - Apps:
               - Immich:

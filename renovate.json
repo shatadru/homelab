@@ -14,6 +14,11 @@
   "prCreation": "immediate",
   "packageRules": [
     {
+      "description": "The EPG grabber is rebuilt daily under one tag; take a new build weekly",
+      "matchDepNames": ["ghcr.io/iptv-org/epg"],
+      "schedule": ["before 6am on monday"]
+    },
+    {
       "matchManagers": ["helmv3"],
       "matchFileNames": ["charts/immich/Chart.yaml"],
       "matchDepNames": ["immich"],
