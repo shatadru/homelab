@@ -5,8 +5,22 @@ metadata:
   namespace: media
 data:
   config.yml: |
-    # Year-limited rejections for the movie profile's low qualities.
     customFormatDefinitions:
+      # Any Dolby Vision tag. TRaSH's HDR and "DV (w/o HDR fallback)"
+      # formats skip some DV-only WEB releases on purpose; the projector
+      # cannot show DV at all, so match every one.
+      - trash_id: homelab-dolby-vision
+        trash_scores:
+          default: -10000
+        name: Dolby Vision
+        includeCustomFormatWhenRenaming: false
+        specifications:
+          - name: Dolby Vision
+            implementation: ReleaseTitleSpecification
+            negate: false
+            required: true
+            fields: {value: '\b(dv|dovi|dolby[ ._-]?v(ision)?)\b'}
+      # Year-limited rejections for the movie profile's low qualities.
       - trash_id: homelab-web-720p-since-1980
         trash_scores:
           default: -10000
@@ -203,6 +217,15 @@ data:
               - 69aa1e159f97d860440b04cd6d590c4f # Language: Not English
             assign_scores_to:
               - name: HD-1080p Compact (English audio)
+          # The projector cannot show HDR (washed out): reject HDR and DV.
+          - trash_ids:
+              - 505d871304820ba7106b693be6fe4a9e # HDR (HDR10, HDR10+, DV, HLG, PQ)
+              - homelab-dolby-vision
+            assign_scores_to:
+              - name: HD-1080p Compact
+                score: -10000
+              - name: HD-1080p Compact (English audio)
+                score: -10000
 
     radarr:
       main:
@@ -296,6 +319,14 @@ data:
               - d6e9318c875905d6cfb5bee961afcea9 # Language: Not Original
             assign_scores_to:
               - name: HD Bluray + WEB
+          # Reject HDR and DV, as for TV. An upgrade search then replaces an
+          # existing HDR file with an SDR copy of the same or better quality.
+          - trash_ids:
+              - 493b6d1dbec3c3364c59d7607f7e3405 # HDR (HDR10, HDR10+, DV, HLG, PQ)
+              - homelab-dolby-vision
+            assign_scores_to:
+              - name: HD Bluray + WEB
+                score: -10000
 
     prowlarr:
       main:
