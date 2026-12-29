@@ -167,7 +167,7 @@ kube-prometheus-stack:
           revision: 6
           datasource: *datasource
         gatus:
-          url: https://raw.githubusercontent.com/TwiN/gatus/v5.34.0/.examples/docker-compose-grafana-prometheus/grafana/provisioning/dashboards/gatus.json
+          url: https://raw.githubusercontent.com/TwiN/gatus/v5.38.0/.examples/docker-compose-grafana-prometheus/grafana/provisioning/dashboards/gatus.json
         exportarr:
           url: https://raw.githubusercontent.com/onedr0p/exportarr/v2.3.0/examples/grafana/dashboard2.json
           datasource: *datasource
