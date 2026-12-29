@@ -218,9 +218,26 @@ def sync_cleanuparr(cfg: dict[str, Any]) -> None:
     if "stallRules" in cfg:
         sync_stall_rules(api, cfg["stallRules"])
     if "seeker" in cfg:
-        sync_object(
-            api, "cleanuparr seeker", "/api/configuration/seeker", cfg["seeker"]
-        )
+        sync_seeker(api, cfg["seeker"])
+
+
+def sync_seeker(api: Client, desired: dict[str, Any]) -> None:
+    """Apply Seeker settings; per-instance settings are matched by name."""
+    path = "/api/configuration/seeker"
+    current = api.call("GET", path)
+    by_name = desired.get("instances", {})
+    shared = {k: v for k, v in desired.items() if k != "instances"}
+    known = {i["instanceName"] for i in current["instances"]}
+    for name in sorted(set(by_name) - known):
+        log(f"cleanuparr seeker: no instance named {name}, skipped")
+    instances = [
+        merged(i, by_name.get(i["instanceName"], {})) for i in current["instances"]
+    ]
+    if differs(current, shared) or instances != current["instances"]:
+        body = {**merged(current, shared), "instances": instances}
+        write("cleanuparr seeker: updated", partial(api.call, "PUT", path, body))
+    else:
+        log("cleanuparr seeker: unchanged")
 
 
 def form_value(value: Any) -> str:

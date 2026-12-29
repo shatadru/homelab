@@ -41,9 +41,24 @@ data:
           resetStrikesOnProgress: true
           deletePrivateTorrentsFromClient: false
           changeCategory: false
+      # Proactive search works through missing items and cutoff upgrades,
+      # one per run, paused 23:00-07:00 (container time, UTC). Instances
+      # are matched by name.
       seeker:
         searchEnabled: true
         searchInterval: 2
+        proactiveSearchEnabled: true
+        quietHoursEnabled: true
+        quietHoursStart: "23:00:00"
+        quietHoursEnd: "07:00:00"
+        instances:
+          Sonarr: &seekerInstance
+            enabled: true
+            useCutoff: true
+            activeDownloadLimit: 3
+            ignoreStruckDownloads: true
+            restUnitsEnabled: true
+          Radarr: *seekerInstance
     bazarr:
       url: http://arr-bazarr:6767
       settings:
