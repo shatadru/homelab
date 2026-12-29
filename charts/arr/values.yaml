@@ -619,15 +619,18 @@ epg:
             DAYS: "3"
             HOME: /cache
             SWC_NATIVE_BINDING_CACHE: /cache/swc
-          # Measured: ~1300 channels for 3 days took ~15 minutes and
-          # peaked at ~1.2Gi.
+            # Node caps its heap at about half the memory limit, too small
+            # to build a guide this size; keep it under the limit.
+            NODE_OPTIONS: --max-old-space-size=2560
+          # Measured: ~1300 channels for 3 days take ~15 minutes and peak
+          # at ~2.1Gi (heap over 1GB while the guide is saved).
           resources:
             requests:
               cpu: 50m
-              memory: 1280Mi
+              memory: 2Gi
             limits:
               cpu: "1"
-              memory: 2Gi
+              memory: 3Gi
           securityContext: *epgSecurity
 
   service:

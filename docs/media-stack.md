@@ -91,12 +91,13 @@ fails), run:
 kubectl create job -n media --from=cronjob/arr-epg-grab "epg-grab-$(date +%s)"
 ```
 
-A run of about 1300 channels takes about 15 minutes. Leave out sites that
-download a whole guide file per channel, such as `epgshare01.online`,
-`epg.iptvx.one` and `tv.dir.bg`: each can hold up to 500 MB in memory and
-pushes the run past its limit. A run that fails, or that gets no
-programmes at all (for example with no network), raises
-`CronJobLastRunFailed`, and the previous guide stays in place.
+A run of about 1300 channels takes about 15 minutes and needs about 2
+GiB of memory. Leave out sites that download a whole guide file per
+channel, such as `epgshare01.online`, `epg.iptvx.one` and `tv.dir.bg`:
+each can hold up to 500 MB in memory and pushes the run past its limit.
+A run that fails, or that gets no programmes at all (for example with no
+network), raises `CronJobLastRunFailed`, and the previous guide stays in
+place.
 
 In Dispatcharr, add an XMLTV EPG source at
 `http://arr-epg.media.svc.cluster.local:3000/guide.xml`.
