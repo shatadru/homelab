@@ -22,3 +22,10 @@ dependencies:
     repository: https://bjw-s-labs.github.io/helm-charts
     version: 5.5.2
     condition: dispatcharr.enabled
+  # Unpackerr has no chart either.
+  # renovate: datasource=helm depName=app-template registryUrl=https://bjw-s-labs.github.io/helm-charts
+  - name: app-template
+    alias: unpackerr
+    repository: https://bjw-s-labs.github.io/helm-charts
+    version: 5.5.2
+    condition: unpackerr.enabled

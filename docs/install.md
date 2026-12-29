@@ -83,8 +83,8 @@ Follow [Bootstrap](bootstrap.md). In short:
 Apps read passwords and tokens from Secrets you create; Git never holds
 them. [Secrets and storage](secrets-and-storage.md#secrets-you-create-out-of-band)
 lists each Secret, its namespace and keys. Skip Secrets for apps you have
-turned off. `arr-api-keys`, `arr-qbit-credentials` and `jellyfin-api-key`
-come later, from the media bootstrap scripts.
+turned off. `arr-api-keys`, `arr-qbit-credentials`, `unpackerr-metrics`
+and `jellyfin-api-key` come later, from the media bootstrap scripts.
 
 Put the values in a file under `local/`, so they never appear on a command
 line or in shell history:

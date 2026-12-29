@@ -368,6 +368,35 @@ kube-prometheus-stack:
                 description: "The app's {{ $labels.source }} health check has reported an error for 30m."
                 runbook_url: "{{ $labels.wikiurl }}"
                 dashboard_url: https://grafana.home.shatadru.in/d/WURH98Y4k
+            - alert: UnpackerrDown
+              expr: absent(up{namespace="media", service="arr-unpackerr"} == 1)
+              for: 15m
+              labels:
+                severity: warning
+              annotations:
+                summary: Unpackerr is down
+                description: "Prometheus has not scraped Unpackerr for 15m, so RAR releases are not extracted."
+            # Failed after its retries: the download needs a look by hand.
+            - alert: UnpackerrExtractionFailed
+              expr: sum(unpackerr_gauges{name="failed"}) > 0
+              for: 30m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Unpackerr has {{ $value }} failed item(s)"
+                description: "Extraction or clean-up failed after retries. Check the Unpackerr logs; Cleanuparr re-grabs downloads that cannot be imported."
+            # Nearly every queue request failing, not one blip during an
+            # app restart.
+            - alert: UnpackerrCannotReachArr
+              expr: |
+                sum by (app) (rate(unpackerr_app_queue_fetch_errors_total[10m]))
+                  / sum by (app) (rate(unpackerr_app_queue_fetch_total[10m])) > 0.9
+              for: 20m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Unpackerr cannot read the {{ $labels.app }} queue"
+                description: "Almost every queue request has failed for 20m (wrong API key or the app is down)."
 
   prometheusOperator:
     resources:
