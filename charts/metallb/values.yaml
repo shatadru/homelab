@@ -15,6 +15,14 @@ metallb:
     namespace: monitoring
     serviceMonitor:
       enabled: true
+    # The chart's alerts: stale or unloaded config and an exhausted pool.
+    # No usage % warnings for the small pool, and no BGP (L2 mode).
+    prometheusRule:
+      enabled: true
+      addressPoolUsage:
+        enabled: false
+      bgpSessionDown:
+        enabled: false
   # This homelab uses Layer 2 advertisement only; BGP is not required.
   frrk8s:
     enabled: false
