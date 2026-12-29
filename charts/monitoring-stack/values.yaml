@@ -78,6 +78,19 @@ kube-prometheus-stack:
   kubeProxy:
     enabled: false
 
+  # k3s here keeps its state in SQLite, not etcd, so the etcd rules and
+  # dashboard could never fire or show data.
+  kubeEtcd:
+    enabled: false
+
+  # Only Linux nodes: drop the AIX and macOS node dashboards.
+  nodeExporter:
+    operatingSystems:
+      aix:
+        enabled: false
+      darwin:
+        enabled: false
+
   grafana:
     # Admin login from an out-of-band Secret (docs/secrets-and-storage.md).
     # Without it the chart generates a random password on every render, because
