@@ -41,9 +41,10 @@ Git (see [Media automation](media-stack.md#local-configarr-overrides)).
 `scripts/seerr-bootstrap.sh`. Do not commit them.
 
 Create the namespace first, or let the Application create it, then add the
-Secret before expecting pods to become Ready. Collabora is enabled and
-reads `collabora-admin-credentials`. If that Secret is missing, the
-Collabora pod stays unready. Do not put the password in values.
+Secret before expecting pods to become Ready. Collabora is disabled
+while OpenCloud is paused. When it is turned back on, it reads
+`collabora-admin-credentials`, and its pod stays unready until that
+Secret exists. Do not put the password in values.
 
 Turning `createDemoUsers` off does not delete demo accounts that were
 created the first time the pod started. Remove those users in OpenCloud
