@@ -19,10 +19,13 @@ data:
         sonarr: {name: Sonarr, url: "http://arr-sonarr:8989", version: 4}
         radarr: {name: Radarr, url: "http://arr-radarr:7878", version: 7}
       downloadClient: {name: qBittorrent, typeName: qBittorrent, port: 8080}
+      # Every 30 minutes with 6 strikes, so a stalled or metadata-stuck
+      # download goes after ~3 hours instead of 30 minutes; VPN blips no
+      # longer kill (and blocklist) healthy downloads.
       queueCleaner:
         enabled: true
-        cronExpression: "0 0/10 * * * ?"
-        downloadingMetadataMaxStrikes: 3
+        cronExpression: "0 0/30 * * * ?"
+        downloadingMetadataMaxStrikes: 6
         failedImport:
           maxStrikes: 3
           patternMode: Exclude
@@ -33,7 +36,7 @@ data:
       stallRules:
         - name: Stalled
           enabled: true
-          maxStrikes: 3
+          maxStrikes: 6
           privacyType: Public
           contentType: All
           minCompletionPercentage: 0
@@ -42,8 +45,9 @@ data:
           deletePrivateTorrentsFromClient: false
           changeCategory: false
       # Proactive search works through missing items and cutoff upgrades,
-      # one per run, paused 23:00-07:00 (container time, UTC). Instances
-      # are matched by name.
+      # one per run, paused 23:00-07:00 (container time, UTC), and pauses
+      # an app while it has 25 active downloads. Instances are matched by
+      # name.
       seeker:
         searchEnabled: true
         searchInterval: 2
@@ -55,7 +59,7 @@ data:
           Sonarr: &seekerInstance
             enabled: true
             useCutoff: true
-            activeDownloadLimit: 3
+            activeDownloadLimit: 25
             ignoreStruckDownloads: true
             restUnitsEnabled: true
           Radarr: *seekerInstance
