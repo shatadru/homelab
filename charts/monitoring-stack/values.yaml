@@ -151,9 +151,15 @@ kube-prometheus-stack:
           cpu: "2"
           memory: "4Gi"
 
-  # The operator also sizes the config-reloader sidecars it injects into the
-  # Prometheus and Alertmanager pods (see --config-reloader-* args).
+  # A failed Job stays failed until it is deleted, so KubeJobFailed kept
+  # firing long after the next CronJob run succeeded. The jobs group below
+  # alerts on the latest run instead.
+  defaultRules:
+    disabled:
+      KubeJobFailed: true
+
   # Alerts from other charts' metrics; routed to Slack like the rest.
+  # Argo CD and cert-manager rules come from their monitoring mixins.
   additionalPrometheusRulesMap:
     gatus:
       groups:
@@ -167,6 +173,93 @@ kube-prometheus-stack:
               annotations:
                 summary: "{{ $labels.name }} ({{ $labels.group }}) fails its Gatus check"
                 description: "See https://gatus.home.shatadru.in for the failing condition."
+    jobs:
+      groups:
+        - name: jobs
+          rules:
+            - alert: CronJobLastRunFailed
+              # The latest scheduled run has not succeeded (or none ever has).
+              expr: |
+                max by (namespace, cronjob) (kube_cronjob_status_last_schedule_time)
+                  > max by (namespace, cronjob) (kube_cronjob_status_last_successful_time)
+                or (
+                  max by (namespace, cronjob) (kube_cronjob_status_last_schedule_time)
+                  unless max by (namespace, cronjob) (kube_cronjob_status_last_successful_time)
+                )
+              for: 30m
+              labels:
+                severity: warning
+              annotations:
+                summary: "CronJob {{ $labels.namespace }}/{{ $labels.cronjob }}: last run failed"
+                description: "The latest scheduled run has not succeeded for 30m. Check its Job's pod logs; the alert clears on the next successful run."
+    argocd:
+      groups:
+        - name: argo-cd
+          rules:
+            - alert: ArgoCdAppSyncFailed
+              expr: |
+                sum by (job, dest_server, project, name, phase) (
+                  round(increase(argocd_app_sync_total{job=~"(argocd|argo-cd).*", phase!="Succeeded"}[10m]))
+                ) > 0
+              for: 1m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Argo CD app {{ $labels.name }} failed to sync"
+                description: "A sync of {{ $labels.name }} ended in phase {{ $labels.phase }} in the last 10m, so a change in Git may not be applied."
+                dashboard_url: https://grafana.home.shatadru.in/d/argo-cd-application-overview-kask?var-application={{ $labels.name }}
+            - alert: ArgoCdAppUnhealthy
+              expr: |
+                sum by (job, dest_server, project, name, health_status) (
+                  argocd_app_info{job=~"(argocd|argo-cd).*", health_status!~"Healthy|Progressing", name!~""}
+                ) > 0
+              for: 15m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Argo CD app {{ $labels.name }} is {{ $labels.health_status }}"
+                description: "{{ $labels.name }} has reported health {{ $labels.health_status }} for 15m."
+                dashboard_url: https://grafana.home.shatadru.in/d/argo-cd-application-overview-kask?var-application={{ $labels.name }}
+            - alert: ArgoCdAppOutOfSync
+              expr: |
+                sum by (job, dest_server, project, name, sync_status) (
+                  argocd_app_info{job=~"(argocd|argo-cd).*", sync_status!="Synced"}
+                ) > 0
+              for: 15m
+              labels:
+                severity: warning
+              annotations:
+                summary: "Argo CD app {{ $labels.name }} is {{ $labels.sync_status }}"
+                description: "{{ $labels.name }} has not matched Git for 15m despite auto-sync."
+                dashboard_url: https://grafana.home.shatadru.in/d/argo-cd-application-overview-kask?var-application={{ $labels.name }}
+    cert-manager:
+      groups:
+        - name: cert-manager
+          rules:
+            - alert: CertManagerCertNotReady
+              expr: |
+                max by (name, exported_namespace, namespace, condition) (
+                  certmanager_certificate_ready_status{condition!="True"} == 1
+                )
+              for: 10m
+              labels:
+                severity: critical
+              annotations:
+                summary: "Certificate {{ $labels.name }} is not ready"
+                description: "{{ $labels.exported_namespace }}/{{ $labels.name }} has not been ready for 10m; check its CertificateRequest and Order."
+                runbook_url: https://github.com/imusmanmalik/cert-manager-mixin/blob/main/RUNBOOK.md#certmanagercertnotready
+            - alert: CertManagerHittingRateLimits
+              expr: |
+                sum by (host) (
+                  rate(certmanager_http_acme_client_request_count{status="429"}[5m])
+                ) > 0
+              for: 5m
+              labels:
+                severity: critical
+              annotations:
+                summary: "cert-manager is hitting Let's Encrypt rate limits"
+                description: "ACME requests to {{ $labels.host }} return 429; new or renewed certificates may be blocked for up to a week."
+                runbook_url: https://github.com/imusmanmalik/cert-manager-mixin/blob/main/RUNBOOK.md#certmanagerhittingratelimits
 
   prometheusOperator:
     resources:
@@ -176,6 +269,8 @@ kube-prometheus-stack:
       limits:
         cpu: "200m"
         memory: "256Mi"
+    # The operator also sizes the config-reloader sidecars it injects into
+    # the Prometheus and Alertmanager pods (see --config-reloader-* args).
     prometheusConfigReloader:
       resources:
         requests:
