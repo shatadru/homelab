@@ -6,6 +6,10 @@ jellyfin:
     enabled: true
     serviceMonitor:
       enabled: true
+  # The chart names the Service port from service.portName ("service") but
+  # points its ServiceMonitor at service.name (default "http"); match them.
+  service:
+    name: service
 
   # Jellyfin is stateful and the config/cache volumes are ReadWriteOnce.
   replicaCount: 1
