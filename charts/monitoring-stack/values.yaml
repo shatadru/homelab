@@ -310,6 +310,64 @@ kube-prometheus-stack:
                 summary: "cert-manager is hitting Let's Encrypt rate limits"
                 description: "ACME requests to {{ $labels.host }} return 429; new or renewed certificates may be blocked for up to a week."
                 runbook_url: https://github.com/imusmanmalik/cert-manager-mixin/blob/main/RUNBOOK.md#certmanagerhittingratelimits
+    coredns:
+      groups:
+        - name: coredns
+          rules:
+            # From the CoreDNS mixin; this cluster's scrape job is "coredns".
+            - alert: CoreDNSDown
+              expr: absent(up{job="coredns"} == 1)
+              for: 15m
+              labels:
+                severity: critical
+              annotations:
+                summary: "CoreDNS is down"
+                description: "No CoreDNS target has been up for 15m, so in-cluster name lookups fail."
+                runbook_url: https://github.com/povilasv/coredns-mixin/tree/master/runbook.md#alert-name-corednsdown
+                dashboard_url: https://grafana.home.shatadru.in/d/vkQ0UHxik
+            - alert: CoreDNSErrorsHigh
+              expr: |
+                sum without (pod, instance, server, zone, view, rcode, plugin) (rate(coredns_dns_responses_total{job="coredns", rcode="SERVFAIL"}[5m]))
+                  /
+                sum without (pod, instance, server, zone, view, rcode, plugin) (rate(coredns_dns_responses_total{job="coredns"}[5m]))
+                > 0.03
+              for: 10m
+              labels:
+                severity: critical
+              annotations: &corednsServfailAnnotations
+                summary: "CoreDNS is returning SERVFAIL"
+                description: "{{ $value | humanizePercentage }} of lookups fail, usually because the upstream DNS is unreachable."
+                runbook_url: https://github.com/povilasv/coredns-mixin/tree/master/runbook.md#alert-name-corednserrorshigh
+                dashboard_url: https://grafana.home.shatadru.in/d/vkQ0UHxik
+            - alert: CoreDNSErrorsHigh
+              expr: |
+                sum without (pod, instance, server, zone, view, rcode, plugin) (rate(coredns_dns_responses_total{job="coredns", rcode="SERVFAIL"}[5m]))
+                  /
+                sum without (pod, instance, server, zone, view, rcode, plugin) (rate(coredns_dns_responses_total{job="coredns"}[5m]))
+                > 0.01
+              for: 10m
+              labels:
+                severity: warning
+              annotations: *corednsServfailAnnotations
+    arr:
+      groups:
+        - name: arr
+          rules:
+            # Exportarr reports each app's own health checks (System > Status).
+            # Only errors: warnings include routine notices.
+            - alert: ArrHealthError
+              expr: |
+                max by (url, source, message, wikiurl) (
+                  {__name__=~"(sonarr|radarr|prowlarr|bazarr)_system_health_issues", type="error"}
+                ) > 0
+              for: 30m
+              labels:
+                severity: warning
+              annotations:
+                summary: "{{ $labels.url }}: {{ $labels.message }}"
+                description: "The app's {{ $labels.source }} health check has reported an error for 30m."
+                runbook_url: "{{ $labels.wikiurl }}"
+                dashboard_url: https://grafana.home.shatadru.in/d/WURH98Y4k
 
   prometheusOperator:
     resources:
