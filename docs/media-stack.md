@@ -11,7 +11,7 @@ qBittorrent runs on a separate VM; Jellyfin is its own app.
 | Bazarr | Subtitles |
 | Cleanuparr | Clears stalled and failed downloads |
 | Configarr | Applies the Sonarr, Radarr and Prowlarr config in Git every 30 minutes |
-| App settings | Applies the Cleanuparr, Bazarr, Jellyfin and qBittorrent settings in Git every 30 minutes |
+| App settings | Applies the Cleanuparr, Bazarr, Jellyfin and qBittorrent settings in Git every 30 minutes, and installs listed Jellyfin plugins (Jellyfin restarts for a new one when nothing is playing) |
 | FlareSolverr | Proxy for Prowlarr indexers tagged `flaresolverr` |
 | Dispatcharr | IPTV playlists and guides; one HDHomeRun-style tuner for Jellyfin Live TV |
 

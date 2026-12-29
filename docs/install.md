@@ -115,7 +115,7 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 - **Media stack:** run the two scripts, then add indexers in Prowlarr. See
   [Media automation](media-stack.md#first-setup). After that, the
   `app-settings` job keeps Cleanuparr, Bazarr, Jellyfin transcoding and
-  qBittorrent configured from Git.
+  plugins, and qBittorrent configured from Git.
 
   | Script | Needs |
   | --- | --- |

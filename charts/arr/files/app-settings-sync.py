@@ -3,7 +3,9 @@
 Reads the merged settings (JSON) from SETTINGS_FILE and API keys and
 credentials from the environment. A section without settings or without its
 key is skipped. Only values that differ are written, and nothing that is not
-listed is touched. With DRY_RUN=true the changes are reported, not written.
+listed is touched. Listed Jellyfin plugins are installed if missing, and
+Jellyfin is restarted to load a new one when nothing is playing. With
+DRY_RUN=true the changes are reported, not written.
 """
 
 import http.cookiejar
@@ -12,11 +14,14 @@ import os
 import sys
 import urllib.parse
 import urllib.request
+from collections import Counter
 from functools import partial
 from typing import Any, Callable
 
 DRY_RUN = os.environ.get("DRY_RUN", "").lower() == "true"
 TIMEOUT = 60
+# Plugin installs download first; stays inside the Job's 300 s deadline.
+INSTALL_TIMEOUT = 180
 
 Json = Any
 Form = list[tuple[str, str]]
@@ -38,7 +43,13 @@ class Client:
         )
 
     def call(
-        self, method: str, path: str, body: Json = None, form: Form | None = None
+        self,
+        method: str,
+        path: str,
+        body: Json = None,
+        *,
+        form: Form | None = None,
+        timeout: int = TIMEOUT,
     ) -> Json:
         """Send a request; return the decoded JSON or text body, or None."""
         headers = dict(self.headers)
@@ -52,7 +63,7 @@ class Client:
         request = urllib.request.Request(
             self.base + path, data=data, method=method, headers=headers
         )
-        with self.opener.open(request, timeout=TIMEOUT) as response:
+        with self.opener.open(request, timeout=timeout) as response:
             raw = response.read()
         if not raw:
             return None
@@ -273,8 +284,83 @@ def sync_bazarr(cfg: dict[str, Any]) -> None:
         log("bazarr: unchanged")
 
 
+def sync_jellyfin_repositories(api: Client, wanted: list[dict[str, str]]) -> None:
+    """Add missing plugin repositories by URL and enable disabled ones."""
+    repos = api.call("GET", "/Repositories") or []
+    changed = []
+    for want in wanted:
+        have = next((r for r in repos if same_url(r.get("Url"), want["url"])), None)
+        if have is None:
+            repos.append({"Name": want["name"], "Url": want["url"], "Enabled": True})
+            changed.append(want["name"])
+        elif not have.get("Enabled"):
+            have["Enabled"] = True
+            changed.append(want["name"])
+    if changed:
+        write(
+            f"jellyfin repositories: added or enabled {', '.join(changed)}",
+            partial(api.call, "POST", "/Repositories", repos),
+        )
+    else:
+        log("jellyfin repositories: unchanged")
+
+
+def sync_jellyfin_plugins(api: Client, cfg: dict[str, Any]) -> None:
+    """Install listed plugins that are missing, then restart to load them.
+
+    The restart goes by Jellyfin's own state, so one lost to an error is
+    retried on the next run. It is skipped while anything is playing, and
+    for plugin updates (the old version is still listed): those load at
+    Jellyfin's next restart. Enabling or disabling a listed plugin in the
+    dashboard also gets a restart, and one uninstalled there comes back:
+    remove it from the list first.
+    """
+    sync_jellyfin_repositories(api, cfg.get("repositories", []))
+    wanted = {name.casefold(): name for name in cfg.get("plugins", [])}
+    plugins = api.call("GET", "/Plugins") or []
+    installed = {p["Name"].casefold() for p in plugins}
+    new = [name for key, name in wanted.items() if key not in installed]
+    for name in new:
+        # Returns once the package is downloaded and unpacked.
+        path = f"/Packages/Installed/{urllib.parse.quote(name, safe='')}"
+        write(
+            f"jellyfin plugin {name}: installed",
+            partial(api.call, "POST", path, timeout=INSTALL_TIMEOUT),
+        )
+    if new and not DRY_RUN:
+        plugins = api.call("GET", "/Plugins") or []
+    copies = Counter(p["Id"] for p in plugins)
+    pending = sorted(
+        {
+            p["Name"]
+            for p in plugins
+            if p["Name"].casefold() in wanted
+            and p.get("Status") == "Restart"
+            and copies[p["Id"]] == 1
+        }
+        | (set(new) if DRY_RUN else set())
+    )
+    if not pending:
+        if not new:
+            log("jellyfin plugins: unchanged")
+        return
+    playing = sum(
+        1 for s in api.call("GET", "/Sessions") or [] if s.get("NowPlayingItem")
+    )
+    if playing:
+        log(f"jellyfin: restart for {', '.join(pending)} deferred, {playing} playing")
+    else:
+        write(
+            f"jellyfin: restarted to load {', '.join(pending)}",
+            partial(api.call, "POST", "/System/Restart"),
+        )
+
+
 def sync_jellyfin(cfg: dict[str, Any]) -> None:
-    """Merge settings into Jellyfin's named configuration sections."""
+    """Merge Jellyfin configuration sections, then install listed plugins.
+
+    Plugins come last because a new one restarts Jellyfin.
+    """
     key = os.environ.get("JELLYFIN_API_KEY")
     if not key:
         log("jellyfin: no JELLYFIN_API_KEY (run seerr-bootstrap), skipped")
@@ -288,6 +374,7 @@ def sync_jellyfin(cfg: dict[str, Any]) -> None:
             write(f"jellyfin {name}: updated", partial(api.call, "POST", path, body))
         else:
             log(f"jellyfin {name}: unchanged")
+    sync_jellyfin_plugins(api, cfg)
 
 
 def sync_qbittorrent(cfg: dict[str, Any]) -> None:

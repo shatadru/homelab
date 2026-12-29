@@ -74,6 +74,15 @@ data:
             - 10.42.0.0/16
     jellyfin:
       url: http://jellyfin.jellyfin.svc.cluster.local:8096
+      # Repositories are added by URL and plugins installed by name if
+      # missing. Jellyfin restarts to load a new plugin when nothing is
+      # playing; plugin updates load at its next restart. To remove a
+      # plugin, drop it here before uninstalling it, or it comes back.
+      repositories:
+        - name: Intro Skipper
+          url: https://intro-skipper.org/manifest.json
+      plugins:
+        - Intro Skipper
       configuration:
         encoding:
           HardwareAccelerationType: vaapi
