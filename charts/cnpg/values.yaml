@@ -1,6 +1,9 @@
 cloudnative-pg:
   monitoring:
     podMonitorEnabled: true
+    # Grafana loads the chart's dashboard through its sidecar.
+    grafanaDashboard:
+      create: true
   webhook:
     startupProbe:
       failureThreshold: 60
