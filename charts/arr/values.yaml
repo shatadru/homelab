@@ -498,3 +498,184 @@ unpackerr:
       type: emptyDir
       globalMounts:
         - path: /tmp
+
+# Programme guide for Dispatcharr: a daily CronJob runs the iptv-org
+# grabber for the channels in the hand-made epg-channels ConfigMap (it
+# names the channels, so it stays out of Git), and a small Deployment
+# serves the result as guide.xml inside the cluster. No upstream chart,
+# so app-template.
+epg:
+  enabled: true
+  global:
+    fullnameOverride: arr-epg
+    labels:
+      app.kubernetes.io/part-of: arr
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      fsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+  controllers:
+    # Serves the last guide; the grab job writes it.
+    epg:
+      containers:
+        app:
+          image: &epgImage
+            repository: ghcr.io/iptv-org/epg
+            # Only a moving tag exists, so the build is pinned by digest.
+            tag: master@sha256:5ba11de6bd677a4367aed85db2505f52be9be6ecbee5d025f4e939a9d71def09
+          command: [/epg/node_modules/.bin/serve, --no-port-switching, --no-request-logging, public]
+          env:
+            HOME: /tmp
+            NO_UPDATE_CHECK: "1"
+          probes:
+            liveness: &epgProbe
+              enabled: true
+              custom: true
+              spec:
+                tcpSocket:
+                  port: 3000
+                periodSeconds: 30
+                timeoutSeconds: 5
+            readiness: *epgProbe
+          resources:
+            requests:
+              cpu: 5m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          securityContext: &epgSecurity
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+    # A failed or killed run raises CronJobLastRunFailed; the previous
+    # guide stays in place until a run succeeds.
+    grab:
+      type: cronjob
+      cronjob:
+        schedule: "0 3 * * *"
+        timeZone: Etc/UTC
+        # Still runs if the cluster was down at 03:00.
+        startingDeadlineSeconds: 3600
+        concurrencyPolicy: Forbid
+        backoffLimit: 1
+        activeDeadlineSeconds: 7200
+        successfulJobsHistory: 1
+        failedJobsHistory: 1
+      pod:
+        restartPolicy: Never
+      initContainers:
+        # SWC refuses a cache whose parent others can write, as every
+        # emptyDir is, so hand the cache root to the app's user.
+        cache-owner:
+          image: *epgImage
+          command: [sh, -c, "chown 1000:1000 /cache && chmod 0700 /cache"]
+          resources:
+            requests:
+              cpu: 5m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsNonRoot: false
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - FOWNER
+      containers:
+        app:
+          image: *epgImage
+          # Write a new file and rename it only if it has programmes, so a
+          # cut-off guide, or an empty one when every site fails, is never
+          # served; the run then fails instead.
+          command:
+            - sh
+            - -c
+            - >-
+              node -r @swc-node/register scripts/commands/epg/grab.ts
+              --channels=/config/channels.xml --output=public/guide.new.xml
+              && grep -q '<programme' public/guide.new.xml
+              && mv public/guide.new.xml public/guide.xml
+              || { rm -f public/guide.new.xml; exit 1; }
+          env:
+            # Read by the grabber. Without a request timeout one stalled
+            # site hangs the whole run.
+            MAX_CONNECTIONS: "5"
+            TIMEOUT: "15000"
+            DAYS: "3"
+            HOME: /cache
+            SWC_NATIVE_BINDING_CACHE: /cache/swc
+          # Measured: ~1300 channels for 3 days took ~15 minutes and
+          # peaked at ~1.2Gi.
+          resources:
+            requests:
+              cpu: 50m
+              memory: 1280Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+          securityContext: *epgSecurity
+
+  service:
+    app:
+      controller: epg
+      ports:
+        http:
+          port: 3000
+
+  persistence:
+    # Both pods use it, which ReadWriteOnce allows on the one node.
+    guide:
+      type: persistentVolumeClaim
+      storageClass: local-path
+      accessMode: ReadWriteOnce
+      size: 1Gi
+      advancedMounts:
+        epg:
+          app:
+            - path: /epg/public
+              readOnly: true
+        grab:
+          app:
+            - path: /epg/public
+    channels:
+      type: configMap
+      name: epg-channels
+      advancedMounts:
+        grab:
+          app:
+            - path: /config
+              readOnly: true
+    cache:
+      type: emptyDir
+      advancedMounts:
+        grab:
+          cache-owner:
+            - path: /cache
+          app:
+            - path: /cache
+    # Scratch space; the root filesystem is read-only. /epg/temp stays
+    # as built: it holds the channel data the grabber reads.
+    tmp:
+      type: emptyDir
+      advancedMounts:
+        epg:
+          app:
+            - path: /tmp
+        grab:
+          app:
+            - path: /tmp

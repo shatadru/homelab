@@ -83,6 +83,14 @@ gatus:
           - "[STATUS] == 200"
           - "[BODY].TunerCount > 0"
           - "[CERTIFICATE_EXPIRATION] > 336h"
+      # In-cluster only. HEAD, so the whole guide is not downloaded.
+      - name: EPG grabber
+        group: media
+        url: http://arr-epg.media.svc.cluster.local:3000/guide.xml
+        method: HEAD
+        interval: 60s
+        conditions:
+          - "[STATUS] == 200"
 
       # ----------------------------------------------------------- Apps
       - name: Immich
