@@ -123,6 +123,12 @@ data:
               min: 4
               preferred: 20
               max: 100
+            # Same cap as the rest of 1080p, so real Remux releases (about
+            # 150-300 MB/min) are still too big to grab.
+            - quality: Bluray-1080p Remux
+              min: 4
+              preferred: 20
+              max: 100
         include:
           - template: sonarr-quality-definition-series
           - template: sonarr-v4-quality-profile-web-1080p
@@ -144,6 +150,8 @@ data:
                   - WEBDL-1080p
                   - WEBRip-1080p
                   - Bluray-1080p
+                  # Counts existing Remux files as meeting the cutoff.
+                  - Bluray-1080p Remux
               - name: HDTV-1080p
           # Same, but requires English audio (dubbed non-English shows).
           - name: HD-1080p Compact (English audio)
@@ -161,6 +169,8 @@ data:
                   - WEBDL-1080p
                   - WEBRip-1080p
                   - Bluray-1080p
+                  # Counts existing Remux files as meeting the cutoff.
+                  - Bluray-1080p Remux
               - name: HDTV-1080p
         custom_formats:
           # TRaSH WEB-1080p set without x265 (HD), which is scored below.
