@@ -129,6 +129,8 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 - **Homepage:** run `scripts/homepage-bootstrap.sh` after the media scripts.
   It copies the widget keys into `homepage-widgets` and asks for an Immich
   API key with the `server.statistics` permission and the NAS web UI URL.
+  It also copies the Labforge tailnet URL from its Ingress, so run it
+  again if Labforge was installed later.
 - **Immich:** create the admin account on first visit.
 - **Grafana:** sign in with `grafana-admin-credentials`.
 
