@@ -186,6 +186,32 @@ printf '%s\n' "SONARR_API_KEY=${SONARR_API_KEY}" "RADARR_API_KEY=${RADARR_API_KE
   "PROWLARR_API_KEY=${PROWLARR_API_KEY}" "BAZARR_API_KEY=${BAZARR_API_KEY}" \
   "CLEANUPARR_API_KEY=${CLEANUPARR_API_KEY}" | put_secret arr-api-keys
 
+# Unpackerr's /metrics key (sent by Prometheus) and its UI login, which
+# is not exposed. Kept across re-runs; recreated if either key is
+# missing. Only "not found" counts as missing: other errors stop here.
+both_keys='{{with .data}}{{if and (index . "key") (index . "ui-password")}}'
+both_keys+='complete{{end}}{{end}}'
+unpackerr_secret="$(kubectl get secret -n "$NAMESPACE" unpackerr-metrics \
+  --ignore-not-found -o go-template="$both_keys")"
+if [[ "$unpackerr_secret" != complete ]]; then
+  metrics_key="$(od -An -N40 -tx1 /dev/urandom | tr -d ' \n')"
+  # 48 hex characters (24 random bytes).
+  ui_pass="$(od -An -N24 -tx1 /dev/urandom | tr -d ' \n')"
+  [[ ${#metrics_key} -eq 80 && ${#ui_pass} -eq 48 ]] || {
+    echo "error: could not generate the Unpackerr keys" >&2
+    exit 1
+  }
+  printf '%s\n' "key=${metrics_key}" "ui-password=admin:${ui_pass}" |
+    put_secret unpackerr-metrics
+  unset metrics_key ui_pass
+  # Unpackerr reads the keys only at start.
+  if [[ -n "$(kubectl get deploy -n "$NAMESPACE" arr-unpackerr \
+    --ignore-not-found -o name)" ]]; then
+    kubectl rollout restart -n "$NAMESPACE" deploy/arr-unpackerr
+  fi
+fi
+unset unpackerr_secret both_keys
+
 kubectl delete job -n "$NAMESPACE" configarr-manual --ignore-not-found >/dev/null
 kubectl create job -n "$NAMESPACE" --from=cronjob/configarr configarr-manual
 

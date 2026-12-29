@@ -14,6 +14,7 @@ qBittorrent runs on a separate VM; Jellyfin is its own app.
 | App settings | Applies the Cleanuparr, Bazarr, Jellyfin and qBittorrent settings in Git every 30 minutes, and installs listed Jellyfin plugins (Jellyfin restarts for a new one when nothing is playing) |
 | FlareSolverr | Proxy for Prowlarr indexers tagged `flaresolverr` |
 | Dispatcharr | IPTV playlists and guides; one HDHomeRun-style tuner for Jellyfin Live TV |
+| Unpackerr | Extracts RAR releases so Sonarr and Radarr can import them |
 
 ```text
 Seerr → Sonarr/Radarr → qBittorrent VM → /data/torrents
@@ -41,9 +42,10 @@ Everything is 1080p, configured by Configarr from TRaSH Guides:
 ## First setup
 
 1. Sync `arr` and wait for the pods.
-2. Run the bootstrap. It creates `arr-api-keys` and `arr-qbit-credentials`,
-   sets qBittorrent paths and categories, connects Bazarr and starts
-   Configarr. Add `BAZARR_OSCOM_USERNAME` and `BAZARR_OSCOM_PASSWORD` for
+2. Run the bootstrap. It creates `arr-api-keys`, `arr-qbit-credentials`
+   and `unpackerr-metrics` (Unpackerr waits for it), sets qBittorrent
+   paths and categories, connects Bazarr and starts Configarr. Add
+   `BAZARR_OSCOM_USERNAME` and `BAZARR_OSCOM_PASSWORD` for
    OpenSubtitles.com.
 
    ```bash

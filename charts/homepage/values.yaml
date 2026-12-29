@@ -791,6 +791,24 @@ app-template:
                       - {field: removals.total, label: Removed, format: number}
                       - {field: searches.grabbed, label: Re-grabbed, format: number}
                       - {field: jobs.failed, label: Failed runs, format: number}
+              # No UI to link to; the counts come from its Prometheus metrics.
+              - Unpackerr:
+                  icon: unpackerr.png
+                  description: Extracts RAR downloads
+                  namespace: media
+                  app: unpackerr
+                  podSelector: app.kubernetes.io/controller=unpackerr
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 60000
+                    metrics:
+                      - label: Extracting
+                        query: sum(unpackerr_gauges{name="extracting"}) or vector(0)
+                      - label: Waiting import
+                        query: sum(unpackerr_gauges{name="extracted"}) or vector(0)
+                      - label: Failed
+                        query: sum(unpackerr_gauges{name="failed"}) or vector(0)
           # ----------------------------------------------------------------- Apps
           - Apps:
               - Immich:

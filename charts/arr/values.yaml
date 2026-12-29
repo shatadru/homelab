@@ -383,3 +383,118 @@ exportarr:
           port: prowlarr
         - <<: *endpoint
           port: bazarr
+
+# Extracts RAR releases in finished downloads so Sonarr and Radarr can
+# import them, then removes the extracted copy after import. The archives
+# stay for seeding. No upstream chart, so app-template.
+unpackerr:
+  enabled: true
+  global:
+    fullnameOverride: arr-unpackerr
+    labels:
+      app.kubernetes.io/part-of: arr
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    # Same owner as the download folders, so it can write next to them.
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      runAsGroup: 1000
+      seccompProfile:
+        type: RuntimeDefault
+
+  controllers:
+    unpackerr:
+      containers:
+        app:
+          image:
+            repository: ghcr.io/unpackerr/unpackerr
+            tag: v1.1.1
+          env:
+            UN_SONARR_0_URL: http://arr-sonarr:8989
+            UN_SONARR_0_API_KEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: SONARR_API_KEY
+            UN_SONARR_0_PATHS_0: /data/torrents
+            UN_RADARR_0_URL: http://arr-radarr:7878
+            UN_RADARR_0_API_KEY:
+              secretKeyRef:
+                name: arr-api-keys
+                key: RADARR_API_KEY
+            UN_RADARR_0_PATHS_0: /data/torrents
+            # Metrics for Prometheus only. /metrics needs a key with this
+            # permission; the UI is not exposed.
+            UN_WEBSERVER_METRICS: "true"
+            UN_WEBSERVER_LISTEN_ADDR: 0.0.0.0:5656
+            UN_WEBSERVER_ROLES_metrics_PERMISSIONS_0: system:metrics:read
+            UN_WEBSERVER_API_KEYS_0_NAME: prometheus
+            UN_WEBSERVER_API_KEYS_0_ROLES_0: metrics
+            UN_WEBSERVER_API_KEYS_0_KEY:
+              secretKeyRef:
+                name: unpackerr-metrics
+                key: key
+            # Without one it logs a generated admin password on every start.
+            UN_WEBSERVER_UI_PASSWORD:
+              secretKeyRef:
+                name: unpackerr-metrics
+                key: ui-password
+          probes:
+            liveness: &probe
+              enabled: true
+              custom: true
+              spec:
+                tcpSocket:
+                  port: 5656
+                periodSeconds: 30
+                timeoutSeconds: 5
+            readiness: *probe
+          # Measured idle: ~1m CPU, ~3Mi. Extraction streams, so the limit
+          # leaves room; re-measure after large RAR packs.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              cpu: "2"
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
+  service:
+    app:
+      controller: unpackerr
+      ports:
+        http:
+          port: 5656
+
+  serviceMonitor:
+    app:
+      service:
+        identifier: app
+      endpoints:
+        - port: http
+          scheme: http
+          path: /metrics
+          interval: 1m
+          authorization:
+            type: Bearer
+            credentials:
+              name: unpackerr-metrics
+              key: key
+
+  persistence:
+    media:
+      existingClaim: arr-media
+      globalMounts:
+        - path: /data
+    # Writable scratch space; the root filesystem is read-only.
+    tmp:
+      type: emptyDir
+      globalMounts:
+        - path: /tmp
