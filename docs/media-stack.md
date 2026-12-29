@@ -13,6 +13,7 @@ qBittorrent runs on a separate VM; Jellyfin is its own app.
 | Configarr | Applies the Sonarr, Radarr and Prowlarr config in Git every 30 minutes |
 | App settings | Applies the Cleanuparr, Bazarr, Jellyfin and qBittorrent settings in Git every 30 minutes |
 | FlareSolverr | Proxy for Prowlarr indexers tagged `flaresolverr` |
+| Dispatcharr | IPTV playlists and guides; one HDHomeRun-style tuner for Jellyfin Live TV |
 
 ```text
 Seerr → Sonarr/Radarr → qBittorrent VM → /data/torrents
@@ -56,6 +57,11 @@ Everything is 1080p, configured by Configarr from TRaSH Guides:
 5. Create the Cleanuparr login in its UI, then re-run `arr-bootstrap.sh` so
    `arr-api-keys` gets Cleanuparr's API key. The app-settings job configures
    the rest.
+6. Create the Dispatcharr admin in its UI right after the first sync
+   (until then anyone on the LAN can), then add playlists and guides
+   there. In Jellyfin's Live TV, add an HDHomeRun tuner at
+   `http://arr-dispatcharr.media.svc.cluster.local:9191/hdhr` and an
+   XMLTV guide at `http://arr-dispatcharr.media.svc.cluster.local:9191/output/epg`.
 
 Both scripts are safe to re-run.
 

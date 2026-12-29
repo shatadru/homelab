@@ -143,6 +143,134 @@ cleanuparr:
       cpu: "1"
       memory: 512Mi
 
+# IPTV playlists and guides in, one HDHomeRun-style tuner and XMLTV guide
+# out for Jellyfin. No upstream chart, so app-template. All-in-one image:
+# PostgreSQL and Redis run inside it on its volume. Sources, channels and
+# guides are configured in its UI, never in Git.
+dispatcharr:
+  enabled: true
+  global:
+    fullnameOverride: arr-dispatcharr
+    labels:
+      app.kubernetes.io/part-of: arr
+  defaultPodOptions:
+    automountServiceAccountToken: false
+    enableServiceLinks: false
+    securityContext:
+      seccompProfile:
+        type: RuntimeDefault
+
+  controllers:
+    dispatcharr:
+      # PostgreSQL on a ReadWriteOnce volume: never run two at once.
+      strategy: Recreate
+      containers:
+        app:
+          image:
+            repository: ghcr.io/dispatcharr/dispatcharr
+            tag: 0.35.1
+          env:
+            DISPATCHARR_ENV: aio
+            REDIS_HOST: localhost
+            CELERY_BROKER_URL: redis://localhost:6379/0
+            DISPATCHARR_LOG_LEVEL: info
+            # Upstream defaults are 4 and 6; fewer saves memory on one node.
+            UWSGI_WORKERS: "2"
+            CELERY_MAX_WORKERS: "2"
+          # /hdhr/* honours the UI's network allow-list, so probe the open
+          # version endpoint instead. First start runs the migrations.
+          probes:
+            startup:
+              enabled: true
+              custom: true
+              spec:
+                httpGet: &version
+                  path: /api/core/version/
+                  port: 9191
+                periodSeconds: 10
+                timeoutSeconds: 5
+                failureThreshold: 60
+            readiness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet: *version
+                periodSeconds: 30
+                timeoutSeconds: 5
+            liveness:
+              enabled: true
+              custom: true
+              spec:
+                httpGet: *version
+                periodSeconds: 30
+                timeoutSeconds: 5
+                failureThreshold: 5
+          # Measured idle: ~10m CPU, ~960Mi (PostgreSQL, Redis, uWSGI, Celery).
+          resources:
+            requests:
+              cpu: 100m
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          # The entrypoint starts as root to create its user, fix ownership
+          # and start PostgreSQL, then drops to that user with su. Keep only
+          # the capabilities that needs.
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+              add:
+                - CHOWN
+                - DAC_OVERRIDE
+                - FOWNER
+                - SETUID
+                - SETGID
+                - KILL
+
+  service:
+    app:
+      controller: dispatcharr
+      ports:
+        http:
+          port: 9191
+
+  # LAN only, like the other arr UIs. Jellyfin uses the Service directly.
+  ingress:
+    app:
+      className: traefik
+      hosts:
+        - host: &host dispatcharr.home.shatadru.in
+          paths:
+            - path: /
+              service:
+                identifier: app
+                port: http
+      # No secretName: Traefik serves the wildcard certificate.
+      tls:
+        - hosts:
+            - *host
+
+  persistence:
+    data:
+      type: persistentVolumeClaim
+      storageClass: local-path
+      accessMode: ReadWriteOnce
+      size: 5Gi
+      # Kept when the Application is deleted, like the other config PVCs.
+      annotations:
+        argocd.argoproj.io/sync-options: Prune=false,Delete=false
+      globalMounts:
+        - path: /data
+    # PostgreSQL parallel queries need more than the 64Mi default.
+    shm:
+      type: emptyDir
+      medium: Memory
+      sizeLimit: 256Mi
+      globalMounts:
+        - path: /dev/shm
+
 # Prometheus metrics for the *arr apps (library size, missing, queue), on
 # bjw-s app-template. One pod, one container per app; keys from arr-api-keys.
 exportarr:

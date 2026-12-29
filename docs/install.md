@@ -110,6 +110,8 @@ is in the `argocd-initial-admin-secret` Secret in namespace `argocd`.
 
 - **Jellyfin:** finish the setup wizard and create the admin account.
 - **Cleanuparr:** create the login on first visit.
+- **Dispatcharr:** create the admin right after the first sync, then add
+  playlists.
 - **Media stack:** run the two scripts, then add indexers in Prowlarr. See
   [Media automation](media-stack.md#first-setup). After that, the
   `app-settings` job keeps Cleanuparr, Bazarr, Jellyfin transcoding and
@@ -148,7 +150,7 @@ Change these in your fork and merge; Argo CD applies them.
 | --- | --- |
 | Drop a whole app | Delete `apps/<group>/<app>.yaml`. Argo CD deletes its resources; PVCs marked `Delete=false` and NAS data stay, other `local-path` data goes |
 | Pause OpenCloud or Collabora | `opencloud.opencloud.enabled`, `opencloud.collabora.enabled` in `charts/opencloud/values.yaml` |
-| Pick media apps | `kube-arr.<app>.enabled`, `seerr.enabled`, `cleanuparr.enabled`, `flaresolverr.enabled` in `charts/arr/values.yaml` |
+| Pick media apps | `kube-arr.<app>.enabled`, `seerr.enabled`, `cleanuparr.enabled`, `dispatcharr.enabled`, `flaresolverr.enabled` in `charts/arr/values.yaml` |
 | Change the dashboard | `configMaps.homepage` in `charts/homepage/values.yaml` |
 | Change video quality | Profiles and sizes in `charts/arr/templates/configarr-configmap.yaml` |
 | Change subtitle language | `BAZARR_LANGUAGE`, `BAZARR_PROFILE_NAME`, `BAZARR_PROVIDERS` for `arr-bootstrap.sh` |

@@ -74,6 +74,15 @@ gatus:
         group: media
         url: https://cleanuparr.${DOMAIN}/health
         <<: *check
+      - name: Dispatcharr
+        group: media
+        # The tuner Jellyfin uses; fails when it stops answering.
+        url: https://dispatcharr.${DOMAIN}/hdhr/discover.json
+        interval: 60s
+        conditions:
+          - "[STATUS] == 200"
+          - "[BODY].TunerCount > 0"
+          - "[CERTIFICATE_EXPIRATION] > 336h"
 
       # ----------------------------------------------------------- Apps
       - name: Immich
