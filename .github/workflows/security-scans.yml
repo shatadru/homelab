@@ -1,0 +1,148 @@
+name: Security Scans
+
+# Report-only for now: findings go to the job summary and the Security
+# tab and never fail a run. Make them blocking once the backlog is fixed.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    # Weekly, so new CVEs in deployed images show up without a PR.
+    - cron: "23 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # A push to main must not cancel a running weekly image scan.
+  group: security-scans-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# The trivy-action tags were hijacked in 2026: actions here are pinned by
+# commit and the scanners run as images pinned by digest, with no token
+# or secret passed in.
+env:
+  # renovate: datasource=docker depName=ghcr.io/aquasecurity/trivy
+  TRIVY_IMAGE: ghcr.io/aquasecurity/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  # renovate: datasource=docker depName=ghcr.io/stackrox/kube-linter
+  KUBE_LINTER_IMAGE: ghcr.io/stackrox/kube-linter:v0.8.3@sha256:f2bfce7879206d32f69ab6572c376f916643f54ca291ac38cf7d01ef591ff3f9
+
+jobs:
+  manifests:
+    name: Manifest scans
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/render-charts
+        with:
+          directory: ${{ runner.temp }}/rendered
+
+      - name: kube-linter
+        id: kube-linter
+        run: |
+          # Exit 1 means findings; anything higher means it did not run.
+          sarif="$RUNNER_TEMP/kube-linter.sarif"
+          rc=0
+          docker run --rm -v "$RUNNER_TEMP/rendered:/manifests:ro" \
+            "$KUBE_LINTER_IMAGE" lint /manifests --format sarif > "$sarif" || rc=$?
+          echo "### kube-linter" >> "$GITHUB_STEP_SUMMARY"
+          if (( rc > 1 )) || ! jq -e .runs "$sarif" > /dev/null 2>&1; then
+            echo "::warning::kube-linter failed (exit $rc)"
+            echo "kube-linter failed (exit $rc)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "| Check | Findings |"
+            echo "| --- | --- |"
+            jq -r '[.runs[].results[].ruleId] | group_by(.) | sort_by(-length)[]
+              | "| \(.[0]) | \(length) |"' "$sarif"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+
+      - name: Trivy misconfiguration scan
+        id: trivy
+        run: |
+          # Trivy exits 0 with findings, so a non-zero exit means it failed.
+          sarif="$RUNNER_TEMP/trivy-config.sarif"
+          rc=0
+          docker run --rm -v "$RUNNER_TEMP/rendered:/manifests:ro" \
+            "$TRIVY_IMAGE" config --quiet --severity HIGH,CRITICAL \
+            --format sarif /manifests > "$sarif" || rc=$?
+          echo "### Trivy misconfigurations (high and critical)" >> "$GITHUB_STEP_SUMMARY"
+          if (( rc != 0 )) || ! jq -e .runs "$sarif" > /dev/null 2>&1; then
+            echo "::warning::Trivy failed (exit $rc)"
+            echo "Trivy failed (exit $rc)." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          {
+            echo "| Check | Findings |"
+            echo "| --- | --- |"
+            jq -r '[.runs[].results[].ruleId] | group_by(.) | sort_by(-length)[]
+              | "| \(.[0]) | \(length) |"' "$sarif"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+
+      # Pull requests from forks cannot write security events.
+      - name: Upload kube-linter results
+        if: ${{ !cancelled() && steps.kube-linter.outputs.sarif != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        continue-on-error: true
+        with:
+          sarif_file: ${{ steps.kube-linter.outputs.sarif }}
+          category: kube-linter
+
+      - name: Upload Trivy results
+        if: ${{ !cancelled() && steps.trivy.outputs.sarif != '' }}
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        continue-on-error: true
+        with:
+          sarif_file: ${{ steps.trivy.outputs.sarif }}
+          category: trivy-config
+
+  images:
+    name: Image vulnerabilities
+    # Slow (every image in the rendered charts), so only on main, weekly
+    # or by hand.
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/render-charts
+        with:
+          directory: ${{ runner.temp }}/rendered
+
+      - name: Scan images
+        run: |
+          # image: in pods, imageName: in CNPG clusters. Images an operator
+          # passes as arguments (e.g. config reloaders) are not listed.
+          grep -hoE '^[[:space:]-]*(image|imageName): *"?[^"[:space:]]+' "$RUNNER_TEMP"/rendered/*.yaml \
+            | sed -E 's/^[[:space:]-]*(image|imageName): *"?//' | sort -u > "$RUNNER_TEMP/images.txt"
+          {
+            echo "### Image vulnerabilities (high and critical, fixable)"
+            echo "| Image | Critical | High |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          while read -r image; do
+            if docker run --rm -v trivy-cache:/root/.cache "$TRIVY_IMAGE" \
+              image --quiet --scanners vuln --severity HIGH,CRITICAL \
+              --ignore-unfixed --format json "$image" > "$RUNNER_TEMP/result.json"; then
+              jq -r --arg image "$image" '[.Results[]?.Vulnerabilities[]?.Severity]
+                | "| \($image) | \(map(select(. == "CRITICAL")) | length) | \(map(select(. == "HIGH")) | length) |"' \
+                "$RUNNER_TEMP/result.json" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| $image | scan failed | |" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          done < "$RUNNER_TEMP/images.txt"

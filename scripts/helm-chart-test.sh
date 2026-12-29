@@ -14,6 +14,7 @@
 #   scripts/helm-chart-test.sh
 #   scripts/helm-chart-test.sh argocd traefik
 #   RUN_LINT=0 scripts/helm-chart-test.sh
+#   RENDER_DIR=/tmp/rendered scripts/helm-chart-test.sh   # keep <chart>.yaml
 #
 # Usually invoked through tox so local and CI run the same checks:
 #   tox -e helm-charts
@@ -115,11 +116,17 @@ check_lint() {
 
 check_template() {
   # Same rendering path Argo CD uses when generating manifests.
+  # RENDER_DIR keeps the output (the security scans read it).
+  local out=/dev/null
+  if [[ -n "${RENDER_DIR:-}" ]]; then
+    mkdir -p "$RENDER_DIR"
+    out="$RENDER_DIR/$(basename "$1").yaml"
+  fi
   # shellcheck disable=SC2046
   "${HELM_BIN}" template "$1" \
     --name-template "$(basename "$1")" \
     --namespace "$NAMESPACE" \
-    --include-crds $(schema_args "$1") >/dev/null
+    --include-crds $(schema_args "$1") >"$out"
 }
 
 # ---------------------------------------------------------------------------
