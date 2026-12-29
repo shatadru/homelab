@@ -15,3 +15,10 @@ dependencies:
     alias: exportarr
     repository: https://bjw-s-labs.github.io/helm-charts
     version: 5.5.2
+  # Dispatcharr has no chart either.
+  # renovate: datasource=helm depName=app-template registryUrl=https://bjw-s-labs.github.io/helm-charts
+  - name: app-template
+    alias: dispatcharr
+    repository: https://bjw-s-labs.github.io/helm-charts
+    version: 5.5.2
+    condition: dispatcharr.enabled

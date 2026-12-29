@@ -663,6 +663,13 @@ app-template:
                       pending:
                         numeric:
                           - {level: warn, when: gt, value: 0}
+              - Dispatcharr:
+                  icon: dispatcharr.png
+                  href: https://dispatcharr.home.shatadru.in
+                  description: Live TV channels and guide
+                  namespace: media
+                  app: dispatcharr
+                  podSelector: app.kubernetes.io/controller=dispatcharr
               - Upcoming:
                   icon: mdi-calendar-month
                   href: https://sonarr.home.shatadru.in/calendar
