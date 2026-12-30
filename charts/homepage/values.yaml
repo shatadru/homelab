@@ -179,7 +179,12 @@ app-template:
               tab: Overview
               icon: mdi-apps
               style: row
-              columns: 2
+              columns: 3
+            Public:
+              tab: Overview
+              icon: mdi-earth
+              style: row
+              columns: 4
             Core:
               tab: Infra
               icon: mdi-server-network
@@ -535,6 +540,7 @@ app-template:
                   icon: alertmanager.png
                   href: https://alertmanager.home.shatadru.in/#/alerts
                   description: Firing alerts go to Slack
+                  siteMonitor: https://alertmanager.home.shatadru.in/-/healthy
                   namespace: monitoring
                   app: alertmanager
                   widgets:
@@ -579,6 +585,7 @@ app-template:
                   icon: argo-cd.png
                   href: https://grafana.home.shatadru.in/d/argo-cd-application-overview-kask
                   description: GitOps sync
+                  siteMonitor: https://argocd.home.shatadru.in/healthz
                   namespace: argocd
                   app: argo-cd
                   podSelector: app.kubernetes.io/instance=argo-cd
@@ -594,10 +601,12 @@ app-template:
                       degraded:
                         numeric:
                           - {level: danger, when: gt, value: 0}
-              - Uptime:
+              # Opens the status page; its header links to the uptime dashboard.
+              - Status:
                   icon: gatus.png
-                  href: https://grafana.home.shatadru.in/d/4ea25b6f-2edc-416c-8282-a1164f95537a
+                  href: https://gatus.home.shatadru.in
                   description: Gatus endpoint checks
+                  siteMonitor: https://gatus.home.shatadru.in/health
                   namespace: gatus
                   app: gatus
                   widget:
@@ -636,6 +645,7 @@ app-template:
                   icon: jellyfin.png
                   href: https://jellyfin.home.shatadru.in
                   description: Movies and shows
+                  siteMonitor: https://jellyfin.home.shatadru.in/health
                   namespace: jellyfin
                   app: jellyfin
                   widget:
@@ -652,6 +662,7 @@ app-template:
                   icon: jellyseerr.png
                   href: https://seerr.home.shatadru.in
                   description: Requests
+                  siteMonitor: https://seerr.home.shatadru.in/api/v1/status
                   namespace: media
                   app: seerr
                   widget:
@@ -667,6 +678,7 @@ app-template:
                   icon: dispatcharr.png
                   href: https://dispatcharr.home.shatadru.in
                   description: Live TV channels and guide
+                  siteMonitor: https://dispatcharr.home.shatadru.in/hdhr/discover.json
                   namespace: media
                   app: dispatcharr
                   podSelector: app.kubernetes.io/controller=dispatcharr
@@ -736,6 +748,7 @@ app-template:
                   icon: sonarr.png
                   href: https://sonarr.home.shatadru.in
                   description: Shows
+                  siteMonitor: https://sonarr.home.shatadru.in/ping
                   namespace: media
                   app: sonarr
                   widget:
@@ -747,6 +760,7 @@ app-template:
                   icon: radarr.png
                   href: https://radarr.home.shatadru.in
                   description: Movies
+                  siteMonitor: https://radarr.home.shatadru.in/ping
                   namespace: media
                   app: radarr
                   widget:
@@ -758,6 +772,7 @@ app-template:
                   icon: prowlarr.png
                   href: https://prowlarr.home.shatadru.in
                   description: Indexers
+                  siteMonitor: https://prowlarr.home.shatadru.in/ping
                   namespace: media
                   app: prowlarr
                   widget:
@@ -769,6 +784,7 @@ app-template:
                   icon: bazarr.png
                   href: https://bazarr.home.shatadru.in
                   description: Subtitles
+                  siteMonitor: https://bazarr.home.shatadru.in/api/system/ping
                   namespace: media
                   app: bazarr
                   widget:
@@ -779,6 +795,7 @@ app-template:
                   icon: cleanuparr.png
                   href: https://cleanuparr.home.shatadru.in
                   description: Stuck downloads, last 24 h
+                  siteMonitor: https://cleanuparr.home.shatadru.in/health
                   namespace: media
                   app: cleanuparr
                   widget:
@@ -791,10 +808,13 @@ app-template:
                       - {field: removals.total, label: Removed, format: number}
                       - {field: searches.grabbed, label: Re-grabbed, format: number}
                       - {field: jobs.failed, label: Failed runs, format: number}
-              # No UI to link to; the counts come from its Prometheus metrics.
+              # No Ingress: the card opens its Gatus check, and the counts
+              # come from its Prometheus metrics.
               - Unpackerr:
                   icon: unpackerr.png
+                  href: https://gatus.home.shatadru.in/endpoints/media_unpackerr
                   description: Extracts RAR downloads
+                  siteMonitor: http://arr-unpackerr.media.svc.cluster.local:5656/
                   namespace: media
                   app: unpackerr
                   podSelector: app.kubernetes.io/controller=unpackerr
@@ -810,18 +830,43 @@ app-template:
                       - label: Failed
                         query: sum(unpackerr_gauges{name="failed"}) or vector(0)
               # No UI: it serves guide.xml to Dispatcharr inside the cluster.
+              # The card opens its Gatus check.
               - EPG grabber:
                   icon: mdi-television-guide
+                  href: https://gatus.home.shatadru.in/endpoints/media_epg-grabber
                   description: Live TV programme guide, daily
+                  siteMonitor: http://arr-epg.media.svc.cluster.local:3000/guide.xml
                   namespace: media
                   app: epg
                   podSelector: app.kubernetes.io/controller=epg
+                  # Blank until the first grab succeeds.
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 300000
+                    metrics:
+                      - label: Last grab
+                        query: time() - max(kube_cronjob_status_last_successful_time{namespace="media", cronjob="arr-epg-grab"})
+                        format: {type: duration}
+                    highlight:
+                      Last grab:
+                        numeric:
+                          - {level: warn, when: gt, value: 129600}
+              # No UI: Prowlarr sends Cloudflare-protected searches here.
+              - FlareSolverr:
+                  icon: flaresolverr.png
+                  href: https://gatus.home.shatadru.in/endpoints/media_flaresolverr
+                  description: Solves Cloudflare checks for Prowlarr
+                  siteMonitor: http://flaresolverr.media.svc.cluster.local:8191/health
+                  namespace: media
+                  app: flaresolverr
           # ----------------------------------------------------------------- Apps
           - Apps:
               - Immich:
                   icon: immich.png
                   href: https://immich.home.shatadru.in
                   description: Photos
+                  siteMonitor: https://immich.home.shatadru.in/api/server/ping
                   namespace: immich
                   app: immich
                   podSelector: ""
@@ -835,6 +880,7 @@ app-template:
                   icon: paperless-ngx.png
                   href: https://paperless.home.shatadru.in
                   description: Documents
+                  siteMonitor: https://paperless.home.shatadru.in/accounts/login/
                   namespace: paperless-ngx
                   app: paperless-ngx
                   podSelector: ""
@@ -843,6 +889,74 @@ app-template:
                     url: http://paperless-ngx.paperless-ngx.svc.cluster.local
                     key: '{{HOMEPAGE_VAR_PAPERLESS_TOKEN}}'
                     fields: [total, inbox]
+              # Tailnet only. homepage-bootstrap.sh copies its Tailscale URL;
+              # the dot checks the sign-in proxy inside the cluster.
+              - Labforge:
+                  icon: mdi-flask-outline
+                  href: '{{HOMEPAGE_VAR_LABFORGE_URL}}'
+                  description: Labs, tailnet only
+                  siteMonitor: http://labforge-oauth2-proxy.labforge.svc.cluster.local/ping
+                  namespace: labforge
+                  app: labforge
+                  podSelector: app.kubernetes.io/instance=labforge
+          # --------------------------------------------------------------- Public
+          # Through Cloudflare. Each card shows the latest result of its Gatus
+          # check, so it matches the status page and the alert. No status
+          # dot: Cloudflare answers Homepage's probe, which sends no
+          # User-Agent, with 403, and Homepage counts that as up.
+          - Public:
+              - Immich (public):
+                  icon: immich.png
+                  href: https://photos.shatadru.in
+                  description: Immich through the Cloudflare Tunnel
+                  widget:
+                    type: customapi
+                    url: http://gatus.gatus.svc.cluster.local/api/v1/endpoints/public_immich-%28public%29/statuses?pageSize=1
+                    refreshInterval: 60000
+                    mappings: &gatus-result
+                      - field: results.0.success
+                        label: Status
+                        remap:
+                          - {value: true, to: Up}
+                          - {value: false, to: Down}
+                      - {field: results.0.status, label: HTTP}
+                      # customapi adds the space before the suffix itself.
+                      - {field: results.0.duration, label: Response, format: number, scale: 1/1000000, suffix: ms}
+                    highlight: &gatus-highlight
+                      Status:
+                        string:
+                          - {level: danger, when: equals, value: Down}
+                          - {level: good, when: equals, value: Up}
+              - Paperless (public):
+                  icon: paperless-ngx.png
+                  href: https://paperless.shatadru.in
+                  description: Paperless through the Cloudflare Tunnel
+                  widget:
+                    type: customapi
+                    url: http://gatus.gatus.svc.cluster.local/api/v1/endpoints/public_paperless-%28public%29/statuses?pageSize=1
+                    refreshInterval: 60000
+                    mappings: *gatus-result
+                    highlight: *gatus-highlight
+              - shatadru.in:
+                  icon: mdi-web
+                  href: https://shatadru.in
+                  description: Personal site
+                  widget:
+                    type: customapi
+                    url: http://gatus.gatus.svc.cluster.local/api/v1/endpoints/public_shatadru-in/statuses?pageSize=1
+                    refreshInterval: 60000
+                    mappings: *gatus-result
+                    highlight: *gatus-highlight
+              - sonalstudio.in:
+                  icon: mdi-web
+                  href: https://sonalstudio.in
+                  description: Studio site
+                  widget:
+                    type: customapi
+                    url: http://gatus.gatus.svc.cluster.local/api/v1/endpoints/public_sonalstudio-in/statuses?pageSize=1
+                    refreshInterval: 60000
+                    mappings: *gatus-result
+                    highlight: *gatus-highlight
           # ---------------------------------------------------------------- Infra
           - Core:
               - Kubernetes API:
@@ -924,6 +1038,7 @@ app-template:
                   icon: prometheus.png
                   href: https://prometheus.home.shatadru.in/targets
                   description: Scrape targets and storage
+                  siteMonitor: https://prometheus.home.shatadru.in/-/healthy
                   namespace: monitoring
                   app: prometheus
                   widgets:
@@ -953,6 +1068,7 @@ app-template:
                   icon: grafana.png
                   href: https://grafana.home.shatadru.in/dashboards
                   description: All dashboards
+                  siteMonitor: https://grafana.home.shatadru.in/api/health
                   namespace: monitoring
                   app: grafana
                   widget:
@@ -1020,6 +1136,19 @@ app-template:
                   namespace: tailscale
                   app: tailscale
                   podSelector: ""
+                  # One proxy per tailnet Ingress; pods cannot reach the
+                  # tailnet, so this is the only health signal for them.
+                  widget:
+                    type: prometheusmetric
+                    url: http://monitoring-stack-kube-prom-prometheus.monitoring.svc.cluster.local:9090
+                    refreshInterval: 60000
+                    metrics:
+                      - label: Proxies down
+                        query: count(kube_statefulset_status_replicas_ready{namespace="tailscale"} == 0) or vector(0)
+                    highlight:
+                      Proxies down:
+                        numeric:
+                          - {level: danger, when: gt, value: 0}
               - Monitoring stack:
                   icon: sh-prometheus.png
                   href: https://argocd.home.shatadru.in/applications/argocd/monitoring-stack
