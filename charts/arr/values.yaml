@@ -97,7 +97,7 @@ kube-arr:
 configarr:
   image:
     repository: ghcr.io/raydak-labs/configarr
-    tag: 1.45.0
+    tag: 1.45.1
   # Merges the optional configarr-local ConfigMap.
   mergeImage:
     repository: mikefarah/yq
